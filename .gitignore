@@ -9,3 +9,5 @@ dist/
 .DS_Store
 .pack-cache/
 .secrets/
+test-results/
+playwright-report/
