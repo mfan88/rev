@@ -1,0 +1,11 @@
+repo=mfan88/techne
+ref=main
+sha=252d504b9a5ddf7ffef67160ea7c572a63802eb3
+unknown
+profile=design,api,build,testing,review,docs
+figma_server=fbaa09bc-423d-4920-a8a0-1c10badb1a59
+layers=
+release=
+mode=large
+tracker=local
+sections=design api build testing review docs

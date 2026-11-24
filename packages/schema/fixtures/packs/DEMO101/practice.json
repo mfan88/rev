@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "sql-order",
+      "type": "order",
+      "prompt": "<p>Order the clauses of a SELECT query.</p>",
+      "blocks": ["SELECT", "FROM", "WHERE", "GROUP BY", "HAVING", "ORDER BY"],
+      "distractors": ["JOIN BY"]
+    },
+    {
+      "id": "tcp-cloze",
+      "type": "cloze",
+      "prompt": "<p>Fill in the blanks.</p>",
+      "text": "TCP is {{0}}-oriented and uses a {{1}}-way handshake.",
+      "blanks": ["connection", "three"],
+      "bank": ["connection", "datagram", "three", "two"]
+    }
+  ]
+}

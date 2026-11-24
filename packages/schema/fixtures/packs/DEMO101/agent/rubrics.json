@@ -1,0 +1,16 @@
+[
+  {
+    "id": "dfa-ends-01",
+    "steps": [
+      "Three states tracking suffix progress",
+      "Start state marked",
+      "Single accepting state after reading 01",
+      "Every state has a transition on 0 and 1"
+    ],
+    "reference": "States q0 (start), q1 (last symbol 0), q2 (last two symbols 01, accepting). q0-0->q1, q0-1->q0, q1-0->q1, q1-1->q2, q2-0->q1, q2-1->q0.",
+    "commonMistakes": [
+      "Missing transitions (partial DFA)",
+      "Accepting state with outgoing transitions to itself on 1"
+    ]
+  }
+]

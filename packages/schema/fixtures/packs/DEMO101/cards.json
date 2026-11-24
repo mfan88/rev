@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "dfa-tuple",
+      "type": "mcq",
+      "prompt": "<p>How many components define a DFA?</p>",
+      "options": ["3", "4", "5", "6"],
+      "answer": [2],
+      "explanation": "<p>Q, &Sigma;, &delta;, q0, F.</p>",
+      "docRef": "dfa"
+    },
+    {
+      "id": "nfa-vs-dfa",
+      "type": "mcq",
+      "prompt": "<p>Which statements are true?</p>",
+      "options": [
+        "Every DFA is an NFA",
+        "NFAs recognize more languages than DFAs",
+        "Subset construction converts NFA to DFA"
+      ],
+      "answer": [0, 2],
+      "docRef": "automata"
+    }
+  ]
+}

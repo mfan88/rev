@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "code": "DEMO101",
+  "title": "Demo Course",
+  "term": "Fall 2026",
+  "updated": "2026-11-24T00:00:00.000Z",
+  "sections": [
+    { "id": "intro", "title": "Introduction" },
+    { "id": "automata", "title": "Finite Automata", "children": [{ "id": "dfa", "title": "DFAs" }] }
+  ],
+  "has": { "cards": true, "practice": true, "diagrams": true },
+  "exams": [{ "id": "midterm-sample", "title": "Sample Midterm", "durationMin": 30 }]
+}

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "dfa-ends-01",
+      "type": "diagram",
+      "kind": "DFA",
+      "prompt": "<p>Draw a DFA over {0,1} accepting strings that end in 01.</p>",
+      "docRef": "dfa"
+    }
+  ]
+}

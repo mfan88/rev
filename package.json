@@ -1,0 +1,21 @@
+{
+  "name": "review-shell",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @review/web dev",
+    "dev:agent": "pnpm --filter @review/agent dev",
+    "build": "pnpm -r build",
+    "check": "biome check . && pnpm -r check",
+    "test": "pnpm -r test",
+    "format": "biome check --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "typescript": "5.9.3"
+  }
+}
