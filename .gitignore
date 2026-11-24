@@ -8,3 +8,4 @@ dist/
 .qa/
 .DS_Store
 .pack-cache/
+.secrets/
