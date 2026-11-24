@@ -27,6 +27,11 @@ const Base = {
   /** Doc section id this item is about, for "View in docs". */
   docRef: v.optional(v.string()),
   tags: v.optional(v.array(v.string())),
+  /**
+   * Retired items stay in the pack so progress keyed by `id` is never orphaned; the shell hides them.
+   * IDs are permanent: never delete, rename or reuse one (see review-db ledger).
+   */
+  retired: v.optional(v.boolean()),
 }
 
 export const McqItem = v.object({
@@ -82,11 +87,14 @@ export type DocSection = {
   id: string
   title: string
   children?: DocSection[]
+  /** Hidden from navigation; kept so old docRefs and links still resolve. */
+  retired?: boolean
 }
 export const DocSection: v.GenericSchema<DocSection> = v.object({
   id: Id,
   title: v.string(),
   children: v.optional(v.array(v.lazy(() => DocSection))),
+  retired: v.optional(v.boolean()),
 })
 
 export const ExamRef = v.object({ id: Id, title: v.string(), durationMin: v.number() })
