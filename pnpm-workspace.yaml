@@ -4,3 +4,6 @@ packages:
 minimumReleaseAgeExclude:
   - "@sveltejs/vite-plugin-svelte@7.3.2"
   - hono@4.13.21
+allowBuilds:
+  esbuild: true
+  workerd: true
