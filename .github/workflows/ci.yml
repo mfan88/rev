@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          # setup-node v5 auto-caches for the packageManager field, but pnpm only exists after
+          # `corepack enable` below; caching that early fails with "Unable to locate executable file: pnpm".
+          package-manager-cache: false
+      # pnpm version comes from package.json "packageManager".
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      # Biome + tsc + svelte-check, plus `node tools/build.mjs --check` for every course in content/.
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm build

@@ -1,5 +1,5 @@
 /**
- * Course pack contract shared by review-db (builder), apps/web (reader) and apps/agent.
+ * Course pack contract shared by content/ (builder), apps/web (reader) and apps/agent.
  *
  * Bucket layout (R2 `review-packs`):
  *   index.json                       CourseIndex
@@ -30,7 +30,7 @@ const Base = {
   tags: v.optional(v.array(v.string())),
   /**
    * Retired items stay in the pack so progress keyed by `id` is never orphaned; the shell hides them.
-   * IDs are permanent: never delete, rename or reuse one (see review-db ledger).
+   * IDs are permanent: never delete, rename or reuse one (see content/ ledger).
    */
   retired: v.optional(v.boolean()),
 }

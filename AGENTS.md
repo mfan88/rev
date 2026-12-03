@@ -41,20 +41,20 @@ Custom stack (no techne preset): Svelte 5 SPA + Hono on Node + valibot schema.
 - Analyze: `pnpm check` (Biome + tsc + svelte-check)
 - Test: `pnpm test` · narrow: `pnpm --filter <pkg> exec vitest run <paths>`
 - Build: `pnpm build`
-- Dev: `pnpm dev:web` (serves fixture pack at /packs) · `pnpm dev:agent` (needs `claude` on PATH)
+- Dev: `pnpm dev:web` (serves fixture pack at /packs) · `pnpm dev:worker` (wrangler; needs `apps/worker/.dev.vars`)
 
 ## Project conventions
 
 - `apps/web`: Svelte 5 + Vite SPA, hash router in `src/lib/router.svelte.ts`, packs fetched from `VITE_PACKS_URL` (R2 custom domain). Deployed to Cloudflare Pages.
 - `apps/agent`: Hono API on the always-on device: `/health /chat /grade /progress /reload`. Spawns `claude -p` (Claude Max, not the API) through a FIFO queue. Exposed via cloudflared at `api.<domain>`, behind Cloudflare Access.
-- `packages/schema`: the pack contract (valibot). The local `../review-db` builder validates against it.
+- `packages/schema`: the pack contract (valibot). The `content/` build imports and validates against it.
 - Progress: local-first IndexedDB event log in the browser, synced to `node:sqlite` on the agent.
-- Content is never authored in this repo; it comes from `review-db` → R2.
+- Content is authored in `content/` (its own CLAUDE.md and agent roster) and published to R2. App sessions do not edit it.
 
 ## Hard rules
 
 - AI calls go through the Anthropic SDK in `apps/worker` (the key is a Worker secret, never in the repo or browser). The retiring `apps/agent` uses `claude -p`. See `docs/integrations/claude-api.md`.
-- Never commit `.env`, R2 credentials, tunnel credentials, or course content.
+- Never commit `.env`, R2 credentials, tunnel credentials, or lecture material (`content/courses/*/raw/` except `raw/notes/`, `.snapshot/`, `.prose/`, `ledger.prev.json`; see `content/.gitignore`).
 - Never expose `<CODE>/agent/*` pack files to the browser.
 - No authentication code in the app (Cloudflare Access handles the agent host).
 
