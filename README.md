@@ -1,10 +1,11 @@
 # review-shell
 
-A fast, login-free study shell that loads modular course packs from Cloudflare R2. It offers docs, Anki-style cards, application practice, practice exams, and diagram questions graded by `claude -p`, plus a course chat sidebar.
+A fast, login-free study shell that loads modular course packs from Cloudflare R2. It offers docs, Anki-style cards, application practice, practice exams, and diagram questions graded by Claude, plus a course chat sidebar.
 
 ```
 apps/web         Svelte 5 + Vite SPA (Cloudflare Pages)
-apps/agent       Hono API on an always-on device, spawns `claude -p` (Claude Max)
+apps/worker      API on Cloudflare Workers, calls the Claude API (docs/integrations/claude-api.md)
+apps/agent       previous API on an always-on device, spawns `claude -p`; retired
 packages/schema  Course pack contract (valibot), with a sample pack in fixtures/
 infra/           cloudflared, R2 CORS/WAF, launchd/systemd templates
 ```
@@ -18,4 +19,4 @@ pnpm dev:agent    # http://localhost:8787/health
 pnpm check && pnpm test && pnpm build
 ```
 
-Requires Node ≥ 24, pnpm, and on the agent device the `claude` CLI signed in to a Max account.
+Requires Node ≥ 24 and pnpm. The retired `apps/agent` also needs the `claude` CLI.

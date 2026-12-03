@@ -5,7 +5,7 @@
       "code": "DEMO101",
       "title": "Demo Course",
       "updated": "2026-11-24T00:00:00.000Z",
-      "counts": { "sections": 2, "cards": 2, "practice": 2, "diagrams": 1, "exams": 1 }
+      "counts": { "sections": 2, "cards": 2, "practice": 2, "diagrams": 1, "exams": 1, "banks": 1 }
     }
   ]
 }

@@ -11,3 +11,5 @@ dist/
 .secrets/
 test-results/
 playwright-report/
+.dev.vars
+.wrangler/

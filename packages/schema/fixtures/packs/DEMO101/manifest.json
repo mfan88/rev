@@ -9,5 +9,6 @@
     { "id": "automata", "title": "Finite Automata", "children": [{ "id": "dfa", "title": "DFAs" }] }
   ],
   "has": { "cards": true, "practice": true, "diagrams": true },
-  "exams": [{ "id": "midterm-sample", "title": "Sample Midterm", "durationMin": 30 }]
+  "exams": [{ "id": "midterm-sample", "title": "Sample Midterm", "durationMin": 30 }],
+  "banks": [{ "id": "final", "title": "Final Exam", "durationMin": 60 }]
 }

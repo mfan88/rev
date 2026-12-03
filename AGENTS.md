@@ -53,7 +53,7 @@ Custom stack (no techne preset): Svelte 5 SPA + Hono on Node + valibot schema.
 
 ## Hard rules
 
-- Never call the Anthropic API or add an Anthropic SDK; all AI goes through `claude -p` in `apps/agent/src/claude.ts`.
+- AI calls go through the Anthropic SDK in `apps/worker` (the key is a Worker secret, never in the repo or browser). The retiring `apps/agent` uses `claude -p`. See `docs/integrations/claude-api.md`.
 - Never commit `.env`, R2 credentials, tunnel credentials, or course content.
 - Never expose `<CODE>/agent/*` pack files to the browser.
 - No authentication code in the app (Cloudflare Access handles the agent host).

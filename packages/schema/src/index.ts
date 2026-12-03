@@ -9,6 +9,7 @@
  *   <CODE>/practice.json             Deck (application)
  *   <CODE>/diagrams.json             Deck of `diagram` items (prompt only; public)
  *   <CODE>/exams/<id>.json           Exam
+ *   <CODE>/banks/<id>.json           Bank (question bank; the shell draws seeded mock exams from it)
  *   <CODE>/search.json               SearchEntry[]
  *   <CODE>/agent/rubrics.json        DiagramRubric[] (blocked from public access, agent reads via S3)
  */
@@ -99,6 +100,17 @@ export const DocSection: v.GenericSchema<DocSection> = v.object({
 
 export const ExamRef = v.object({ id: Id, title: v.string(), durationMin: v.number() })
 
+/** A published question bank for a final exam (`<CODE>/banks/<id>.json`). */
+export const BankRef = v.object({ id: Id, title: v.string(), durationMin: v.number() })
+
+/**
+ * How a section's items earn points (0..1 per item, then × marks):
+ * - `all`: all-or-nothing (default).
+ * - `grid`: multi-select mcq; share of options whose selected state matches the key, 0 if all or none picked.
+ * - `cells`: order items; share of positions holding the right block.
+ */
+export const Scoring = v.picklist(['all', 'grid', 'cells'])
+
 export const Manifest = v.object({
   version: v.literal(SCHEMA_VERSION),
   code: Code,
@@ -112,6 +124,7 @@ export const Manifest = v.object({
     diagrams: v.boolean(),
   }),
   exams: v.array(ExamRef),
+  banks: v.optional(v.array(BankRef)),
 })
 
 export const CourseSummary = v.object({
@@ -124,6 +137,7 @@ export const CourseSummary = v.object({
     practice: v.number(),
     diagrams: v.number(),
     exams: v.number(),
+    banks: v.optional(v.number()),
   }),
 })
 
@@ -132,12 +146,47 @@ export const CourseIndex = v.object({
   courses: v.array(CourseSummary),
 })
 
+const SectionExtras = {
+  /** Prerendered HTML shown on the intro screen. */
+  description: v.optional(v.string()),
+  /** Marks per item (default 1). */
+  marks: v.optional(v.pipe(v.number(), v.minValue(0))),
+  /** Suggested minutes for the section. */
+  minutes: v.optional(v.pipe(v.number(), v.minValue(0))),
+  scoring: v.optional(Scoring),
+}
+
+export const ExamSection = v.object({ title: v.string(), ...SectionExtras, items: v.array(Item) })
+
 export const Exam = v.object({
   version: v.literal(SCHEMA_VERSION),
   id: Id,
   title: v.string(),
   durationMin: v.number(),
-  sections: v.array(v.object({ title: v.string(), items: v.array(Item) })),
+  sections: v.array(ExamSection),
+})
+
+export const BankSection = v.object({
+  id: Id,
+  title: v.string(),
+  description: v.optional(v.string()),
+  /** Items drawn per mock. */
+  draw: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  /** Marks per item. */
+  marks: v.pipe(v.number(), v.minValue(0)),
+  minutes: v.optional(v.pipe(v.number(), v.minValue(0))),
+  scoring: v.optional(Scoring),
+  items: v.array(Item),
+})
+
+export const Bank = v.object({
+  version: v.literal(SCHEMA_VERSION),
+  id: Id,
+  title: v.string(),
+  durationMin: v.number(),
+  /** Prerendered HTML (exam rules). */
+  intro: v.optional(v.string()),
+  sections: v.array(BankSection),
 })
 
 export const SearchEntry = v.object({ section: v.string(), heading: v.string(), text: v.string() })
@@ -184,6 +233,11 @@ export type Manifest = v.InferOutput<typeof Manifest>
 export type CourseSummary = v.InferOutput<typeof CourseSummary>
 export type CourseIndex = v.InferOutput<typeof CourseIndex>
 export type Exam = v.InferOutput<typeof Exam>
+export type ExamSection = v.InferOutput<typeof ExamSection>
+export type Scoring = v.InferOutput<typeof Scoring>
+export type BankRef = v.InferOutput<typeof BankRef>
+export type BankSection = v.InferOutput<typeof BankSection>
+export type Bank = v.InferOutput<typeof Bank>
 export type SearchEntry = v.InferOutput<typeof SearchEntry>
 export type DiagramRubric = v.InferOutput<typeof DiagramRubric>
 export type GradeResult = v.InferOutput<typeof GradeResult>
