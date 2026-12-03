@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "id": "final",
+  "title": "Final Exam",
+  "durationMin": 60,
+  "intro": "<p>Closed book. Answer every question. Section D is drawn by hand and graded from a photo.</p>",
+  "sections": [
+    {
+      "id": "a",
+      "title": "Section A",
+      "description": "<p>Mark every true statement in each row.</p>",
+      "draw": 3,
+      "marks": 4,
+      "minutes": 15,
+      "scoring": "grid",
+      "items": [
+        {
+          "id": "bank-dfa-facts",
+          "type": "mcq",
+          "prompt": "<p>Which statements about DFAs are true?</p>",
+          "options": [
+            "Every state has exactly one transition per symbol",
+            "A DFA may have several start states",
+            "DFAs recognise the regular languages",
+            "A DFA can have zero accepting states"
+          ],
+          "answer": [0, 2, 3],
+          "docRef": "dfa"
+        },
+        {
+          "id": "bank-nfa-facts",
+          "type": "mcq",
+          "prompt": "<p>Which statements about NFAs are true?</p>",
+          "options": [
+            "NFAs may have \u03b5-transitions",
+            "NFAs recognise more languages than DFAs",
+            "Every NFA has an equivalent DFA",
+            "Subset construction can blow up states exponentially"
+          ],
+          "answer": [0, 2, 3],
+          "docRef": "automata"
+        },
+        {
+          "id": "bank-intro-facts",
+          "type": "mcq",
+          "prompt": "<p>Which statements are true?</p>",
+          "options": [
+            "An alphabet is a finite set of symbols",
+            "The empty string has length 1",
+            "A language is a set of strings"
+          ],
+          "answer": [0, 2],
+          "docRef": "intro"
+        },
+        {
+          "id": "bank-dfa-min",
+          "type": "mcq",
+          "prompt": "<p>Which statements about minimisation are true?</p>",
+          "options": [
+            "The minimal DFA is unique up to renaming",
+            "Minimisation can add states",
+            "Unreachable states can be removed"
+          ],
+          "answer": [0, 2],
+          "docRef": "dfa"
+        },
+        {
+          "id": "bank-old",
+          "type": "mcq",
+          "prompt": "<p>Retired</p>",
+          "options": ["a", "b"],
+          "answer": [0],
+          "docRef": "dfa",
+          "retired": true
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "title": "Section B",
+      "description": "<p>Put the blocks in order.</p>",
+      "draw": 1,
+      "marks": 4,
+      "minutes": 10,
+      "scoring": "cells",
+      "items": [
+        {
+          "id": "sql-order",
+          "type": "order",
+          "prompt": "<p>Order the clauses of a SELECT query.</p>",
+          "blocks": ["SELECT", "FROM", "WHERE", "GROUP BY", "HAVING", "ORDER BY"],
+          "distractors": ["JOIN BY"]
+        }
+      ]
+    },
+    {
+      "id": "c",
+      "title": "Section C",
+      "draw": 2,
+      "marks": 2,
+      "minutes": 10,
+      "items": [
+        {
+          "id": "dfa-tuple",
+          "type": "mcq",
+          "prompt": "<p>How many components define a DFA?</p>",
+          "options": ["3", "4", "5", "6"],
+          "answer": [2],
+          "explanation": "<p>Q, &Sigma;, &delta;, q0, F.</p>",
+          "docRef": "dfa"
+        },
+        {
+          "id": "nfa-vs-dfa",
+          "type": "mcq",
+          "prompt": "<p>Which statements are true?</p>",
+          "options": [
+            "Every DFA is an NFA",
+            "NFAs recognize more languages than DFAs",
+            "Subset construction converts NFA to DFA"
+          ],
+          "answer": [0, 2],
+          "docRef": "automata"
+        }
+      ]
+    },
+    {
+      "id": "d",
+      "title": "Section D",
+      "description": "<p>Worked by hand: attach a photo of your drawing.</p>",
+      "draw": 1,
+      "marks": 10,
+      "minutes": 25,
+      "items": [
+        {
+          "id": "dfa-ends-01",
+          "type": "diagram",
+          "kind": "DFA",
+          "prompt": "<p>Draw a DFA over {0,1} accepting strings that end in 01.</p>",
+          "docRef": "dfa"
+        }
+      ]
+    }
+  ]
+}
