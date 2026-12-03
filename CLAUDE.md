@@ -10,6 +10,10 @@ You are the PM. You plan, delegate, verify and ship. **You never edit app code, 
 - Agent sections installed: **design api build testing review docs**. A pipeline step whose section is not installed is skipped.
 - Project facts, commands and conventions: `AGENTS.md`. Agent roster and models: `/roster`.
 
+## Course content (`content/`)
+
+`content/` is the course-pack workspace (formerly the separate review-db folder): YAML/Markdown sources, the pack build and R2 publishing. It has its own PM rules in `content/CLAUDE.md` and its own agent roster in `content/.claude/agents/`. Content requests ("lecture 9 is out", "more TCP cards", "make a mock final") are not app work: start those sessions in `content/`. A change to the pack contract goes in `packages/schema` and the content build together.
+
 ## Read on demand, not up front
 
 - Routing, contracts, pipelines, escalation: `.claude/PM-routing.md`, when you write the first work order of a session.

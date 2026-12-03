@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - content
 minimumReleaseAgeExclude:
   - "@sveltejs/vite-plugin-svelte@7.3.2"
   - hono@4.13.21
