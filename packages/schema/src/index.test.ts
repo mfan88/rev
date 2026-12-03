@@ -99,4 +99,24 @@ describe('question banks', () => {
     }
     expect(v.parse(Exam, marked).sections[0]?.marks).toBe(2)
   })
+
+  it('T12: Bank accepts item difficulty and valid mixes, rejects bad ones, and parses without mixes', () => {
+    const withItems = (items: unknown[]) => ({
+      ...bank,
+      sections: [{ ...bank.sections[0], items }, bank.sections[1]],
+    })
+    for (const difficulty of ['easy', 'medium', 'hard']) {
+      expect(v.safeParse(Bank, withItems([{ ...mcq('a1'), difficulty }])).success).toBe(true)
+    }
+    const mix = { id: 'hard-heavy', label: 'Hard', weights: { hard: 3, medium: 1 } }
+    expect(v.safeParse(Bank, { ...bank, mixes: [mix] }).success).toBe(true)
+    expect(v.safeParse(Bank, bank).success).toBe(true)
+    expect(v.safeParse(Bank, withItems([{ ...mcq('a1'), difficulty: 'extreme' }])).success).toBe(
+      false,
+    )
+    expect(v.safeParse(Bank, { ...bank, mixes: [{ ...mix, id: 'Bad Id' }] }).success).toBe(false)
+    expect(v.safeParse(Bank, { ...bank, mixes: [{ ...mix, weights: { hard: -1 } }] }).success).toBe(
+      false,
+    )
+  })
 })

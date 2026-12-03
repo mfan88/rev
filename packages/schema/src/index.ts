@@ -20,6 +20,9 @@ export const SCHEMA_VERSION = 1
 const Id = v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9-]*$/))
 const Code = v.pipe(v.string(), v.regex(/^[A-Z]{2,4}[0-9]{3,4}$/))
 
+export const Difficulty = v.picklist(['easy', 'medium', 'hard'])
+const Num0 = v.pipe(v.number(), v.minValue(0))
+
 const Base = {
   id: Id,
   /** Prerendered HTML (may contain KaTeX/Shiki markup). */
@@ -33,6 +36,8 @@ const Base = {
    * IDs are permanent: never delete, rename or reuse one (see content/ ledger).
    */
   retired: v.optional(v.boolean()),
+  /** Used by bank mixes to weight mock draws. */
+  difficulty: v.optional(Difficulty),
 }
 
 export const McqItem = v.object({
@@ -179,6 +184,15 @@ export const BankSection = v.object({
   items: v.array(Item),
 })
 
+/** A named difficulty blend a mock can be drawn with. */
+export const Mix = v.object({
+  id: Id,
+  label: v.string(),
+  description: v.optional(v.string()),
+  /** Relative weights; missing = 0; at least one > 0. */
+  weights: v.object({ easy: v.optional(Num0), medium: v.optional(Num0), hard: v.optional(Num0) }),
+})
+
 export const Bank = v.object({
   version: v.literal(SCHEMA_VERSION),
   id: Id,
@@ -186,6 +200,7 @@ export const Bank = v.object({
   durationMin: v.number(),
   /** Prerendered HTML (exam rules). */
   intro: v.optional(v.string()),
+  mixes: v.optional(v.array(Mix)),
   sections: v.array(BankSection),
 })
 
@@ -221,6 +236,8 @@ export const ReviewEvent = v.object({
   device: v.string(),
 })
 
+export type Difficulty = v.InferOutput<typeof Difficulty>
+export type Mix = v.InferOutput<typeof Mix>
 export type McqItem = v.InferOutput<typeof McqItem>
 export type ShortItem = v.InferOutput<typeof ShortItem>
 export type OrderItem = v.InferOutput<typeof OrderItem>
