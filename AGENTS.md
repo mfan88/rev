@@ -11,7 +11,7 @@
 ## Integrations
 
 - Backend contract docs: `docs/integrations/agent-api.md` (agent HTTP API), `packages/schema/src/index.ts` (pack format)
-- Providers: Cloudflare R2 (packs), Cloudflare Access + cloudflared (agent exposure), `claude -p` CLI (chat, grading)
+- Providers: Cloudflare R2 (packs), Cloudflare Workers + D1 (agent API at `api.<domain>`, no login), Claude API (chat, grading)
 - Plans: `docs/integrations/<provider>-plan.md` (template: `.claude/templates/integration-plan.md`; must be APPROVED before any integration work)
 - Living docs: `docs/integrations/<provider>.md`
 
@@ -56,7 +56,7 @@ Custom stack (no techne preset): Svelte 5 SPA + Hono on Node + valibot schema.
 - AI calls go through the Anthropic SDK in `apps/worker` (the key is a Worker secret, never in the repo or browser). The retiring `apps/agent` uses `claude -p`. See `docs/integrations/claude-api.md`.
 - Never commit `.env`, R2 credentials, tunnel credentials, or lecture material (`content/courses/*/raw/` except `raw/notes/`, `.snapshot/`, `.prose/`, `ledger.prev.json`; see `content/.gitignore`).
 - Never expose `<CODE>/agent/*` pack files to the browser.
-- No authentication code in the app (Cloudflare Access handles the agent host).
+- No authentication: the agent API is public. CORS limits browser reads to the web app, and the Anthropic key's spending limit caps cost.
 
 ## Git
 

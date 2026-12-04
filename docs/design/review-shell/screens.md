@@ -3,7 +3,7 @@
 Figma: file `wr3Offab7YgXbXHKhlA4sj`, page "Review Shell" (node 66-215). Colours, focus and contrast are in `tokens.md` and `a11y.md`, which take precedence. The app is **dark only**: use `app.css` tokens and never raw hex. Fonts are the system stack. Spacing is 4/8/12/16/24/32; radius is 4/8/12/full.
 
 ## Shell
-- **Top bar** (all screens): brand "Review" on the left. On the right, the Agent status pill: a dot glyph plus the text "Agent online", "Agent offline" or "Checking agent…". It is a link to `api.zuxi.me` when offline, titled "Sign in to the agent". No theme toggle.
+- **Top bar** (all screens): brand "Review" on the left. On the right, the Agent status pill: a dot glyph plus the text "Agent online", "Agent offline" or "Checking agent…". No theme toggle.
 - **Course layout** (`/c/:course/*`): course code and title, then tabs **Learn · Cards · Practice · Diagrams · Exams**. A tab is a link with `aria-current="page"` and an underline in accent-text. Hide tabs whose deck is empty (`manifest.has`).
 - **Max width** 1200px. **Breakpoints:** ≥ 1024 is desktop. iPad portrait (768–1023) uses a single column, the chat as an overlay sheet, and 72px option rows. Below 768, the same layout with a 16px gutter.
 
@@ -61,7 +61,7 @@ One item at a time, with the same Check, feedback and Continue flow as C.
   - "Try again" and "View in docs" buttons
 
   The result is recorded as an FSRS grade: correct = 3, partial = 2, incorrect = 1.
-- **When the agent is offline:** the drop zone is disabled, with the note "Diagram grading needs the agent. Sign in at api.zuxi.me".
+- **When the agent is offline:** the drop zone is disabled, with the note "Diagram grading needs the agent, which isn't responding right now.".
 - **iPad:** a single column; the buttons are full-width at 56px.
 
 ## F · Exam `/c/:course/exam/:id`
