@@ -2,6 +2,14 @@
   "version": 1,
   "items": [
     {
+      "id": "sql-select-all",
+      "type": "short",
+      "prompt": "<p>SQL to return every column of table <code>t</code>?</p>",
+      "accept": ["SELECT \\* FROM t;?"],
+      "match": "regex",
+      "aiFallback": true
+    },
+    {
       "id": "sql-order",
       "type": "order",
       "prompt": "<p>Order the clauses of a SELECT query.</p>",
