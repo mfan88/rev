@@ -46,6 +46,8 @@ export const McqItem = v.object({
   options: v.pipe(v.array(v.string()), v.minLength(2)),
   /** Indices into options; more than one = multi-select. */
   answer: v.pipe(v.array(v.number()), v.minLength(1)),
+  /** Show options in authored order (A, B, C, D), e.g. when the explanation names options by letter. */
+  fixedOrder: v.optional(v.boolean()),
 })
 
 export const ShortItem = v.object({
@@ -80,9 +82,109 @@ export const DiagramItem = v.object({
   type: v.literal('diagram'),
   /** What kind of drawing, for the grader prompt (e.g. "DFA", "ER diagram", "UML sequence"). */
   kind: v.string(),
+  /** Prerendered HTML worked solution, shown after an attempt (hand-worked problems). */
+  solution: v.optional(v.string()),
 })
 
-export const Item = v.variant('type', [McqItem, ShortItem, OrderItem, ClozeItem, DiagramItem])
+/**
+ * Exam-style grid (Section B): rows of things, columns of statements; mark every statement true of each row.
+ * Each row scores one point per column whose mark matches the key, and zero if every box or no box is ticked.
+ */
+export const GridItem = v.object({
+  ...Base,
+  type: v.literal('grid'),
+  /** Heading over the row labels. */
+  rowHead: v.string(),
+  cols: v.pipe(v.array(v.object({ h: v.string(), s: v.optional(v.string()) })), v.minLength(2)),
+  /** `t`: indices of the columns that are true for the row. */
+  rows: v.pipe(
+    v.array(
+      v.object({ r: v.string(), t: v.array(v.pipe(v.number(), v.integer(), v.minValue(0))) }),
+    ),
+    v.minLength(1),
+  ),
+})
+
+/** How a typed answer is compared: bits (spaces ignored), list (ordered tokens), set (unordered), text, ip (spaces and case ignored). */
+export const AnswerNorm = v.picklist(['bits', 'list', 'set', 'text', 'ip'])
+
+/** A table cell: `g` is given (printed), otherwise `a` is the expected entry. */
+export const ProblemCell = v.object({
+  g: v.optional(v.string()),
+  a: v.optional(v.string()),
+  accept: v.optional(v.array(v.string())),
+  norm: v.optional(AnswerNorm),
+  tol: v.optional(v.number()),
+})
+
+const PartBase = {
+  /** Part letter (a, b, …). */
+  l: v.string(),
+  marks: v.pipe(v.number(), v.minValue(0)),
+  /** Prerendered HTML question. */
+  ask: v.string(),
+}
+
+export const ProblemPart = v.variant('kind', [
+  v.object({
+    ...PartBase,
+    kind: v.literal('text'),
+    accept: v.pipe(v.array(v.string()), v.minLength(1)),
+    norm: v.optional(AnswerNorm),
+    /** Placeholder. */
+    ph: v.optional(v.string()),
+  }),
+  v.object({
+    ...PartBase,
+    kind: v.literal('num'),
+    v: v.number(),
+    /** Unit shown after the box. */
+    u: v.optional(v.string()),
+    tol: v.optional(v.number()),
+  }),
+  v.object({
+    ...PartBase,
+    kind: v.literal('choice'),
+    o: v.pipe(v.array(v.string()), v.minLength(2)),
+    a: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  }),
+  v.object({
+    ...PartBase,
+    kind: v.literal('table'),
+    head: v.array(v.string()),
+    rows: v.array(v.array(ProblemCell)),
+  }),
+])
+
+/**
+ * Hand-worked problem (Section D) answered part by part in boxes and tables, checked automatically.
+ * `prompt` is the problem's introduction.
+ */
+export const ProblemItem = v.object({
+  ...Base,
+  type: v.literal('problem'),
+  title: v.string(),
+  /** Marks for the whole problem (sum of the parts). */
+  marks: v.pipe(v.number(), v.minValue(0)),
+  /** Given data, one HTML line each. */
+  given: v.optional(v.array(v.string())),
+  /** Prerendered SVG figure and its text alternative. */
+  figure: v.optional(v.string()),
+  figureAlt: v.optional(v.string()),
+  parts: v.pipe(v.array(ProblemPart), v.minLength(1)),
+  /** Worked solution steps per part letter (HTML). */
+  work: v.optional(v.record(v.string(), v.array(v.string()))),
+})
+
+export const Item = v.variant('type', [
+  McqItem,
+  ShortItem,
+  OrderItem,
+  ClozeItem,
+  DiagramItem,
+  GridItem,
+  ProblemItem,
+])
 
 export const Deck = v.object({
   version: v.literal(SCHEMA_VERSION),
@@ -168,6 +270,8 @@ export const Exam = v.object({
   id: Id,
   title: v.string(),
   durationMin: v.number(),
+  /** Prerendered HTML shown on the intro screen (exam rules). */
+  intro: v.optional(v.string()),
   sections: v.array(ExamSection),
 })
 
@@ -243,6 +347,11 @@ export type ShortItem = v.InferOutput<typeof ShortItem>
 export type OrderItem = v.InferOutput<typeof OrderItem>
 export type ClozeItem = v.InferOutput<typeof ClozeItem>
 export type DiagramItem = v.InferOutput<typeof DiagramItem>
+export type GridItem = v.InferOutput<typeof GridItem>
+export type ProblemItem = v.InferOutput<typeof ProblemItem>
+export type ProblemPart = v.InferOutput<typeof ProblemPart>
+export type ProblemCell = v.InferOutput<typeof ProblemCell>
+export type AnswerNorm = v.InferOutput<typeof AnswerNorm>
 export type Item = v.InferOutput<typeof Item>
 export type Deck = v.InferOutput<typeof Deck>
 export type ExamRef = v.InferOutput<typeof ExamRef>
