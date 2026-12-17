@@ -65,6 +65,19 @@ export type RoundState = {
 export type Write = { stored: boolean; updated: number }
 export type GradeCourse = { id: string; semester: string; course: Course; updated: number }
 export type Grades = { courses: GradeCourse[]; deleted: { id: string; updated: number }[] }
+export type UploadType = 'outline' | 'lecture' | 'handout' | 'assignment' | 'project'
+/** One stored file, as `POST /uploads` returns it. */
+export type Upload = {
+  id: string
+  course: string
+  type: UploadType
+  filename: string
+  size: number
+  sha256: string
+  created: number
+}
+/** A file to upload: a Blob needs a name, a File carries its own. */
+export type UploadFile = File | { name: string; blob: Blob }
 /** A pack file: `notModified` when the server matched `etag`, so the cached copy is current. */
 export type PackFile =
   | { notModified: true; etag: string }
@@ -175,6 +188,20 @@ export function createClient(opts: ClientOptions) {
       form.set('itemId', itemId)
       form.set('file', file)
       return json<GradeResult>('/grade', { method: 'POST', body: form, signal })
+    },
+    /**
+     * Adds course material (PDF, PPTX, DOCX or Markdown, up to 50 MB each, 10 per call).
+     * The server checks every file before it keeps any.
+     */
+    upload(course: string, type: UploadType, files: UploadFile[], signal?: AbortSignal) {
+      const form = new FormData()
+      form.set('course', course)
+      form.set('type', type)
+      for (const f of files) {
+        if ('blob' in f) form.append('files', f.blob, f.name)
+        else form.append('files', f, f.name)
+      }
+      return json<{ uploads: Upload[] }>('/uploads', { method: 'POST', body: form, signal })
     },
     judge: (course: string, itemId: string, answer: string, signal?: AbortSignal) =>
       json<Judgement>('/judge', body('POST', { course, itemId, answer }, signal)),

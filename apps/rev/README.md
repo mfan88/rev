@@ -113,7 +113,7 @@ Rules:
 | `/grades` | `app/grades/index.tsx` | `screens/grades` (06 · At a glance, 14:319) |
 | `/grades/[id]` | `app/grades/[id].tsx` | `screens/course-grade` (07 · Course detail, 15:409) |
 | `/welcome` | `app/welcome.tsx` | `screens/landing` (Review Web "00 · Landing"; wide web only, once per launch) |
-| `/add-material` | `app/add-material.tsx` | placeholder until E4 (Mac/web only) |
+| `/add-material?course=&type=` | `app/add-material.tsx` | `screens/add-material` (Review Web "Add material", 20:2407; Mac/web only) |
 
 Every route but `/pair` sits behind `Stack.Protected` in `app/_layout.tsx` and needs a paired
 device. The session (server URL, device key, optional Cloudflare Access service token) is one
