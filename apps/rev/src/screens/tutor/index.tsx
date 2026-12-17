@@ -1,113 +1,200 @@
 /**
- * 04 · AI tutor sheet. Stream B owns this folder. Stub: sends one message and streams the reply.
- * To do (Figma 12:212): header tile and subtitle ("About question 4 · …"), message bubbles with
- * markdown + KaTeX, suggestion chips, session continuity (sessionId), errors and retry.
+ * 04 · AI tutor sheet (Figma 12:212): header tile, a subtitle naming the question or section,
+ * user bubbles, assistant Markdown with KaTeX (rendered to HTML, shown through `Html`),
+ * suggestion chips, one conversation kept across opens, and error + retry.
  */
-import { router, useLocalSearchParams } from 'expo-router'
-import { useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
-import { ChatComposer, Icon, IconButton, Screen, Text } from '@/components'
+import { router } from 'expo-router'
+import { type ComponentRef, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native'
+import {
+  Button,
+  ChatComposer,
+  Html,
+  Icon,
+  IconButton,
+  Screen,
+  SuggestionChip,
+  Text,
+} from '@/components'
 import { useTheme } from '@/hooks/use-theme'
 import { useClient } from '@/lib/session-context'
 import { radius, space } from '@/theme/tokens'
+import { type Context, conversation, type Msg, suggestions } from './conversation'
+import { renderMarkdown } from './markdown'
+import { ensureTextDecoderStream } from './text-decoder-stream'
 
-type Msg = { role: 'user' | 'assistant'; text: string }
+ensureTextDecoderStream()
 
-export function Tutor({
-  course,
-  section,
-  item,
-}: {
+type Props = {
   course: string
   section?: string
   item?: string
-}) {
+  /** Subtitle, e.g. "Question 4 · BCNF decomposition". */
+  about?: string
+  /** A question to ask straight away. */
+  q?: string
+}
+
+export function Tutor({ course, section, item, about, q }: Props) {
   const client = useClient()
   const { colors } = useTheme()
-  const { q } = useLocalSearchParams<{ q?: string }>()
-  const [messages, setMessages] = useState<Msg[]>([])
-  const [busy, setBusy] = useState(false)
-  const sessionId = useRef<string | undefined>(undefined)
+  const ctx = useMemo<Context>(() => ({ course, section, item }), [course, section, item])
+  const state = useSyncExternalStore(
+    conversation.subscribe,
+    () => conversation.state,
+    () => conversation.state,
+  )
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
+  const asked = useRef(false)
 
-  const send = async (text: string) => {
-    setMessages((m) => [...m, { role: 'user', text }, { role: 'assistant', text: '' }])
-    setBusy(true)
-    try {
-      const res = await client.chat(
-        { course, message: text, sessionId: sessionId.current, context: { section, itemId: item } },
-        (delta) =>
-          setMessages((m) => {
-            const last = m[m.length - 1]
-            return last ? [...m.slice(0, -1), { ...last, text: last.text + delta }] : m
-          }),
-      )
-      sessionId.current = res.sessionId
-    } catch (e) {
-      setMessages((m) => [
-        ...m.slice(0, -1),
-        { role: 'assistant', text: `Couldn't reach the tutor: ${(e as Error).message}` },
-      ])
-    } finally {
-      setBusy(false)
+  useEffect(() => {
+    conversation.open(ctx)
+    if (q && !asked.current && conversation.state.messages.length === 0) {
+      asked.current = true
+      void conversation.send(client.chat, ctx, q)
     }
-  }
+  }, [ctx, q, client])
+
+  // Closing the sheet stops a reply in flight; what streamed so far stays.
+  useEffect(() => () => conversation.stop(), [])
+
+  const send = (text: string) => void conversation.send(client.chat, ctx, text)
+  const last = state.messages[state.messages.length - 1]
+  const hasReply = last?.role === 'assistant' && last.status === 'done'
+  const chips = !state.busy && (state.messages.length === 0 || hasReply)
+  const subtitle = about ? `About ${about.charAt(0).toLowerCase()}${about.slice(1)}` : course
 
   return (
-    <Screen
-      edges={['bottom']}
-      header={
-        <View style={styles.header}>
-          <View style={[styles.tile, { backgroundColor: colors.brandSubtle }]}>
-            <Icon name="sparkle" weight="fill" size={18} color="brandOnSubtle" />
-          </View>
-          <View style={styles.title}>
-            <Text variant="h3">Tutor</Text>
-            <Text variant="bodySm" color="textMuted" numberOfLines={1}>
-              {item ? `About ${item}` : course}
-            </Text>
-          </View>
-          <IconButton icon="x" label="Close" kind="ghost" onPress={() => router.back()} />
-        </View>
-      }
-      footer={<ChatComposer onSend={send} disabled={busy} />}
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={styles.body}>
-        {q && messages.length === 0 && <Text color="textMuted">{q}</Text>}
-        {messages.map((m, i) => (
-          <View
-            key={i}
-            style={
-              m.role === 'user'
-                ? [styles.bubble, { backgroundColor: colors.bgSubtle }]
-                : styles.assistant
-            }
-          >
-            <Text variant={m.role === 'user' ? 'bodyMd' : 'bodyLg'}>{m.text || '…'}</Text>
-          </View>
-        ))}
+      <Screen
+        edges={['bottom']}
+        scroll={false}
+        header={
+          <>
+            <View style={styles.header}>
+              <View style={[styles.tile, { backgroundColor: colors.brandPrimary }]}>
+                <Icon name="sparkle" weight="fill" size={18} color="textOnBrand" />
+              </View>
+              <View style={styles.title}>
+                <Text variant="bodyLgStrong" accessibilityRole="header">
+                  Tutor
+                </Text>
+                <Text variant="bodySm" color="textMuted" numberOfLines={1}>
+                  {subtitle}
+                </Text>
+              </View>
+              <IconButton icon="x" label="Close" kind="ghost" onPress={() => router.back()} />
+            </View>
+            <View style={[styles.divider, { backgroundColor: colors.borderDefault }]} />
+          </>
+        }
+        footer={
+          <ChatComposer
+            onSend={send}
+            disabled={state.busy}
+            placeholder={state.messages.length ? 'Ask a follow-up…' : 'Ask the tutor…'}
+          />
+        }
+      >
+        <ScrollView
+          ref={scroll}
+          style={styles.flex}
+          contentContainerStyle={styles.body}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
+        >
+          {state.messages.length === 0 && (
+            <Text color="textSecondary">
+              {item
+                ? 'Ask about this question: why an answer is right, a hint, or a similar one to try.'
+                : section
+                  ? 'Ask about this section, or have it quiz you.'
+                  : `Ask anything about ${course}.`}
+            </Text>
+          )}
+          {state.messages.map((m) => (
+            <Message key={m.id} msg={m} onRetry={() => void conversation.retry(client.chat, ctx)} />
+          ))}
+          {chips && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.chipRow}
+              contentContainerStyle={styles.chips}
+            >
+              {suggestions(ctx, hasReply).map((s) => (
+                <SuggestionChip key={s} label={s} onPress={() => send(s)} />
+              ))}
+            </ScrollView>
+          )}
+        </ScrollView>
+      </Screen>
+    </KeyboardAvoidingView>
+  )
+}
+
+function Message({ msg, onRetry }: { msg: Msg; onRetry: () => void }) {
+  const { colors } = useTheme()
+  const html = useMemo(
+    () => (msg.role === 'assistant' && msg.status !== 'error' ? renderMarkdown(msg.text) : ''),
+    [msg.role, msg.status, msg.text],
+  )
+  if (msg.role === 'user')
+    return (
+      <View style={[styles.bubble, { backgroundColor: colors.bgSelected }]}>
+        <Text selectable>{msg.text}</Text>
       </View>
-    </Screen>
+    )
+  if (msg.status === 'error')
+    return (
+      <View
+        accessibilityRole="alert"
+        style={[styles.error, { backgroundColor: colors.dangerSubtle }]}
+      >
+        <View style={styles.errorHead}>
+          <Icon name="warning" size={18} color="dangerDefault" />
+          <Text style={styles.flex}>{msg.text}</Text>
+        </View>
+        <Button label="Try again" kind="secondary" onPress={onRetry} />
+      </View>
+    )
+  if (!msg.text)
+    return (
+      <Text color="textMuted" accessibilityLabel="The tutor is writing">
+        Thinking…
+      </Text>
+    )
+  return (
+    <View style={styles.assistant}>
+      <Html html={html} />
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[12],
-    paddingHorizontal: space[20],
+    paddingLeft: space[20],
+    paddingRight: space[12],
     paddingTop: space[20],
     paddingBottom: space[12],
   },
   tile: {
     width: 36,
     height: 36,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: { flex: 1 },
-  body: { paddingHorizontal: space[20], paddingTop: space[16], gap: space[16] },
+  divider: { height: StyleSheet.hairlineWidth },
+  body: { paddingHorizontal: space[20], paddingTop: space[16], paddingBottom: space[16], gap: 14 },
   bubble: {
     alignSelf: 'flex-end',
     maxWidth: '84%',
@@ -116,4 +203,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
   },
   assistant: { alignSelf: 'stretch' },
+  error: { gap: space[12], padding: space[12], borderRadius: radius.lg },
+  errorHead: { flexDirection: 'row', gap: space[8], alignItems: 'flex-start' },
+  chipRow: { marginHorizontal: -space[20], flexGrow: 0 },
+  chips: { gap: space[8], paddingHorizontal: space[20] },
 })

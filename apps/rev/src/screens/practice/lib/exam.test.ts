@@ -1,0 +1,203 @@
+import type { Exam, Item } from '@review/schema'
+import { describe, expect, it } from 'vitest'
+import {
+  attemptStatus,
+  createExam,
+  initExam,
+  itemPoints,
+  itemScoring,
+  reduce,
+  remainingMs,
+  scoreExam,
+} from './exam'
+
+const q = (id: string, retired = false) =>
+  ({ id, prompt: id, type: 'diagram', kind: 'x', retired }) as const
+
+const exam: Exam = {
+  version: 1,
+  id: 'mid',
+  title: 'Midterm',
+  durationMin: 10,
+  sections: [
+    { title: 'A', items: [q('a1'), q('a2'), q('gone', true)] },
+    { title: 'B', items: [q('b1'), q('b2')] },
+  ],
+}
+
+const T0 = 1_000_000
+const store = () => {
+  const m = new Map<string, string>()
+  return {
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, v),
+    removeItem: (k: string) => void m.delete(k),
+  }
+}
+
+describe('exam reducer', () => {
+  it('skips retired items and starts the clock', () => {
+    const s = reduce(initExam(exam), { type: 'start', now: T0 })
+    expect(s.ids).toEqual(['a1', 'a2', 'b1', 'b2'])
+    expect(remainingMs(s, T0 + 60_000)).toBe(9 * 60_000)
+  })
+
+  it('accumulates time spent per question', () => {
+    let s = reduce(initExam(exam), { type: 'start', now: T0 })
+    s = reduce(s, { type: 'goto', index: 2, now: T0 + 5000 })
+    s = reduce(s, { type: 'submit', now: T0 + 8000 })
+    expect(s.spent).toEqual({ a1: 5000, b1: 3000 })
+  })
+
+  it('toggles flags and ignores answers before start', () => {
+    let s = initExam(exam)
+    expect(reduce(s, { type: 'answer', id: 'a1', points: 1 })).toBe(s)
+    s = reduce(s, { type: 'start', now: T0 })
+    s = reduce(s, { type: 'flag', id: 'a1' })
+    expect(s.flagged).toEqual(['a1'])
+    s = reduce(s, { type: 'flag', id: 'a1' })
+    expect(s.flagged).toEqual([])
+  })
+
+  it('auto-submits when the timer hits 0', () => {
+    let s = reduce(initExam(exam), { type: 'start', now: T0 })
+    s = reduce(s, { type: 'tick', now: T0 + 599_999 })
+    expect(s.phase).toBe('running')
+    s = reduce(s, { type: 'tick', now: T0 + 700_000 })
+    expect(s.phase).toBe('submitted')
+    expect(s.autoSubmitted).toBe(true)
+    expect(s.submittedAt).toBe(T0 + 600_000)
+    expect(s.spent.a1).toBe(600_000)
+  })
+
+  it('accepts diagram grades after submit only', () => {
+    let s = reduce(initExam(exam), { type: 'start', now: T0 })
+    expect(reduce(s, { type: 'grade', id: 'a1', points: 1 })).toBe(s)
+    s = reduce(s, { type: 'submit', now: T0 + 1000 })
+    s = reduce(s, { type: 'grade', id: 'a1', points: 0.5 })
+    expect(s.points.a1).toBe(0.5)
+  })
+})
+
+describe('scoreExam', () => {
+  it('scores per section and lists missed items', () => {
+    let s = reduce(initExam(exam), { type: 'start', now: T0 })
+    s = reduce(s, { type: 'answer', id: 'a1', points: 1 })
+    s = reduce(s, { type: 'answer', id: 'b1', points: 0.5 })
+    s = reduce(s, { type: 'submit', now: T0 + 1000 })
+    const r = scoreExam(exam, s)
+    expect(r.total).toBe(4)
+    expect(r.earned).toBe(1.5)
+    expect(r.pct).toBe(38)
+    expect(r.sections.map((x) => [x.title, x.earned, x.total])).toEqual([
+      ['A', 1, 2],
+      ['B', 0.5, 2],
+    ])
+    expect(r.missed.map((m) => m.item.id)).toEqual(['a2', 'b1', 'b2'])
+    expect(r.missed[0]?.index).toBe(1)
+  })
+})
+
+describe('createExam persistence', () => {
+  it('resumes a running exam after a reload', () => {
+    const st = store()
+    const a = createExam(exam, st, 'k', () => T0)
+    a.dispatch({ type: 'start', now: T0 })
+    a.dispatch({ type: 'answer', id: 'a1', points: 1 })
+    a.dispatch({ type: 'goto', index: 3, now: T0 + 1000 })
+    const b = createExam(exam, st, 'k', () => T0 + 2000)
+    expect(b.state.phase).toBe('running')
+    expect(b.state.current).toBe(3)
+    expect(b.state.points).toEqual({ a1: 1 })
+  })
+
+  it('keeps the stored answer after a reload', () => {
+    const st = store()
+    const a = createExam(exam, st, 'k', () => T0)
+    a.dispatch({ type: 'start', now: T0 })
+    a.dispatch({ type: 'answer', id: 'a1', points: 1, value: ['0', '2'] })
+    const b = createExam(exam, st, 'k', () => T0 + 1000)
+    expect(b.state.answers).toEqual({ a1: ['0', '2'] })
+  })
+
+  it('submits on load when the deadline passed', () => {
+    const st = store()
+    createExam(exam, st, 'k', () => T0).dispatch({ type: 'start', now: T0 })
+    const b = createExam(exam, st, 'k', () => T0 + 11 * 60_000)
+    expect(b.state.phase).toBe('submitted')
+    expect(b.state.autoSubmitted).toBe(true)
+  })
+
+  it('ignores stored state for a different exam and resets', () => {
+    const st = store()
+    createExam(exam, st, 'k', () => T0).dispatch({ type: 'start', now: T0 })
+    const other: Exam = { ...exam, sections: [{ title: 'Z', items: [q('z1')] }] }
+    expect(createExam(other, st, 'k', () => T0).state.phase).toBe('intro')
+    const c = createExam(exam, st, 'k', () => T0)
+    c.reset()
+    expect(c.state.phase).toBe('intro')
+    expect(st.getItem('k')).toBeNull()
+  })
+})
+
+describe('marks and partial scoring', () => {
+  const grid: Item = {
+    id: 'g',
+    type: 'mcq',
+    prompt: '',
+    options: ['a', 'b', 'c', 'd'],
+    answer: [0, 2],
+  }
+  const ord: Item = { id: 'o', type: 'order', prompt: '', blocks: ['1', '2', '3', '4'] }
+
+  it('grid: share of matching options, zero for all or none', () => {
+    expect(itemPoints(grid, 'grid', ['0', '2'], true)).toBe(1)
+    expect(itemPoints(grid, 'grid', ['0'], false)).toBe(0.75)
+    expect(itemPoints(grid, 'grid', ['1', '3'], false)).toBe(0)
+    expect(itemPoints(grid, 'grid', ['0', '1', '2', '3'], false)).toBe(0)
+    expect(itemPoints(grid, 'grid', [], false)).toBe(0)
+  })
+
+  it('cells: share of correct positions; all: right or wrong', () => {
+    expect(itemPoints(ord, 'cells', ['1', '2', '4', '3'], false)).toBe(0.5)
+    expect(itemPoints(ord, 'all', ['1', '2', '4', '3'], false)).toBe(0)
+    expect(itemPoints(grid, 'all', ['0'], false)).toBe(0)
+  })
+
+  it('weights section totals by marks and keeps partial points', () => {
+    const marked: Exam = {
+      ...exam,
+      sections: [
+        { title: 'A', marks: 4, scoring: 'grid', items: [q('a1'), q('a2')] },
+        { title: 'B', items: [q('b1')] },
+      ],
+    }
+    let s = reduce(initExam(marked), { type: 'start', now: T0 })
+    s = reduce(s, { type: 'answer', id: 'a1', points: 0.75 })
+    s = reduce(s, { type: 'answer', id: 'b1', points: 1 })
+    s = reduce(s, { type: 'submit', now: T0 + 1000 })
+    const r = scoreExam(marked, s)
+    expect(r.sections.map((x) => [x.earned, x.total])).toEqual([
+      [3, 8],
+      [1, 1],
+    ])
+    expect([r.earned, r.total, r.pct]).toEqual([4, 9, 44])
+    expect(itemScoring(marked)).toEqual({ a1: 'grid', a2: 'grid', b1: 'all' })
+  })
+
+  it('reports attempt status from storage', () => {
+    const st = store()
+    const key = 'exam:X:mid'
+    expect(attemptStatus(exam, st, key, T0)).toEqual({ kind: 'new' })
+    const e = createExam(exam, st, key, () => T0)
+    e.dispatch({ type: 'start', now: T0 })
+    expect(attemptStatus(exam, st, key, T0 + 1000)).toEqual({ kind: 'running' })
+    e.dispatch({ type: 'answer', id: 'a1', points: 1 })
+    expect(attemptStatus(exam, st, key, T0 + 11 * 60_000)).toEqual({
+      kind: 'done',
+      earned: 1,
+      total: 4,
+      pct: 25,
+    })
+  })
+})

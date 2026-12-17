@@ -1,0 +1,13 @@
+/** A picked photo as a Blob for `client.grade` (expo-file-system's File is a Blob that expo/fetch uploads). */
+import { File } from 'expo-file-system'
+
+export type Picked = {
+  uri: string
+  mimeType?: string | null
+  fileName?: string | null
+  file?: Blob
+}
+
+export async function photoBlob(p: Picked): Promise<Blob> {
+  return new File(p.uri)
+}

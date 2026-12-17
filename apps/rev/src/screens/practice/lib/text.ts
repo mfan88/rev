@@ -1,0 +1,119 @@
+/**
+ * Plain-text helpers for pack HTML in places that take a string (Quiz/Option, chips, cloze
+ * text), plus labels for the practice title row.
+ */
+import type { DocSection, Item, Manifest } from '@review/schema'
+
+const ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  rarr: '→',
+  larr: '←',
+  harr: '↔',
+  le: '≤',
+  ge: '≥',
+  ne: '≠',
+  times: '×',
+  minus: '−',
+  hellip: '…',
+  mdash: '—',
+  ndash: '–',
+}
+
+export function decodeEntities(s: string): string {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+    if (e[0] === '#') {
+      const n = e[1] === 'x' || e[1] === 'X' ? Number.parseInt(e.slice(2), 16) : Number(e.slice(1))
+      return Number.isFinite(n) ? String.fromCodePoint(n) : m
+    }
+    return ENTITIES[e.toLowerCase()] ?? m
+  })
+}
+
+/**
+ * Text of an HTML fragment. Prerendered KaTeX becomes its TeX source (the MathML and HTML
+ * copies would otherwise print the formula twice); `<br>` and block ends become spaces.
+ */
+export function htmlToText(html: string): string {
+  const noMath = html.replace(
+    /<span class="katex(?:-display)?">[\s\S]*?<annotation encoding="application\/x-tex">([\s\S]*?)<\/annotation>[\s\S]*?<\/span><\/span><\/span>(?:<\/span>)?/g,
+    (_m, tex: string) => ` ${tex.trim()} `,
+  )
+  const text = noMath
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<\/(p|div|li|h\d|tr)>/gi, ' ')
+    .replace(/<[^>]*>/g, '')
+  return decodeEntities(text).replace(/\s+/g, ' ').trim()
+}
+
+/** First `n` characters of an item prompt, for lists. */
+export function snippet(html: string, n = 90): string {
+  const t = htmlToText(html)
+  return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t
+}
+
+export const TYPE_LABEL: Record<Item['type'], string> = {
+  mcq: 'Multiple choice',
+  short: 'Short answer',
+  order: 'Ordering',
+  cloze: 'Fill in the blanks',
+  grid: 'True statements',
+  problem: 'Problem',
+  diagram: 'Diagram',
+}
+
+export function typeLabel(item: Item): string {
+  if (item.type === 'mcq' && item.answer.length > 1) return 'Select all that apply'
+  return TYPE_LABEL[item.type]
+}
+
+/** Where an item sits in the course: its top-level unit and its own section title. */
+export function placeOf(
+  manifest: Pick<Manifest, 'sections'> | undefined,
+  docRef: string | undefined,
+): { unit?: string; title?: string } {
+  if (!manifest || !docRef) return {}
+  type Top = { n: number; s: DocSection }
+  const walk = (list: DocSection[], top?: Top): { top: Top; s: DocSection } | undefined => {
+    for (const [i, s] of list.entries()) {
+      const t = top ?? { n: i + 1, s }
+      if (s.id === docRef) return { top: t, s }
+      const hit = walk(s.children ?? [], t)
+      if (hit) return hit
+    }
+    return undefined
+  }
+  const hit = walk(manifest.sections.filter((s) => !s.retired))
+  if (!hit) return {}
+  const unit = `UNIT ${String(hit.top.n).padStart(2, '0')} · ${hit.top.s.title.toUpperCase()}`
+  return { unit, title: hit.s.title }
+}
+
+/** mm:ss, or h:mm:ss past an hour. */
+export function clock(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000))
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  const mm = String(m).padStart(2, '0')
+  const ss = String(s).padStart(2, '0')
+  return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`
+}
+
+/** Cloze text split into literal runs and blank indices: "a {{0}} b" → ['a ', 0, ' b']. */
+export function clozeParts(text: string): (string | number)[] {
+  const out: (string | number)[] = []
+  let last = 0
+  for (const m of text.matchAll(/\{\{(\d+)\}\}/g)) {
+    const at = m.index ?? 0
+    if (at > last) out.push(text.slice(last, at))
+    out.push(Number(m[1]))
+    last = at + m[0].length
+  }
+  if (last < text.length) out.push(text.slice(last))
+  return out
+}
