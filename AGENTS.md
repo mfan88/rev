@@ -46,6 +46,7 @@ Custom stack (no techne preset): Svelte 5 SPA + Hono on Node + valibot schema.
 ## Project conventions
 
 - `apps/web`: Svelte 5 + Vite SPA, hash router in `src/lib/router.svelte.ts`, packs fetched from `VITE_PACKS_URL` (R2 custom domain). Deployed to Cloudflare Pages.
+- `apps/server`: the API on the ZimaBoard (Hono on Node 24, `node:sqlite`, packs on disk, device keys behind Cloudflare Access). Replaces `apps/worker`; see `docs/integrations/server.md`. Deploy: `docker compose up -d --build` in `/mnt/nvme/rev/review-shell`.
 - `apps/agent`: Hono API on the always-on device: `/health /chat /grade /progress /reload`. Spawns `claude -p` (Claude Max, not the API) through a FIFO queue. Exposed via cloudflared at `api.<domain>`, behind Cloudflare Access.
 - `packages/schema`: the pack contract (valibot). The `content/` build imports and validates against it.
 - Progress: local-first IndexedDB event log in the browser, synced to `node:sqlite` on the agent.
