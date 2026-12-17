@@ -6,9 +6,6 @@
 #   APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID   notarization (app-specific password)
 #   TAURI_SIGNING_PRIVATE_KEY           updater signing key
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD
-# Optional bridge while installed copies still read the old feed:
-#   RELEASES_TOKEN                      contents:write on mfan88/rev-releases; when set, latest.json
-#                                       is also published there (its URLs point at this repo's assets)
 name: Desktop release
 
 on:
@@ -23,8 +20,6 @@ jobs:
   release:
     runs-on: macos-latest
     timeout-minutes: 60
-    env:
-      BRIDGE: ${{ secrets.RELEASES_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -43,7 +38,6 @@ jobs:
         run: |
           if grep -q REPLACE_WITH apps/desktop/src-tauri/tauri.conf.json; then echo "::error::Set plugins.updater.pubkey in tauri.conf.json first"; exit 1; fi
       - uses: tauri-apps/tauri-action@v0
-        id: tauri
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -62,15 +56,3 @@ jobs:
           releaseName: rev __VERSION__
           releaseDraft: false
           includeUpdaterJson: true
-      # Copies built before the move read mfan88/rev-releases. Publishing latest.json there (it links
-      # to this repo's assets) moves them to a build whose updater reads this repo.
-      - name: Bridge the old update feed
-        env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          VERSION: ${{ steps.tauri.outputs.appVersion }}
-        if: ${{ env.BRIDGE == 'true' }}
-        run: |
-          tag="rev-mac-v$VERSION"
-          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p latest.json -D /tmp/feed
-          gh release create "$tag" /tmp/feed/latest.json -R mfan88/rev-releases \
-            --title "rev $VERSION" --notes "Update feed only; the build is in $GITHUB_REPOSITORY."
