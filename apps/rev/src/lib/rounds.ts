@@ -1,8 +1,8 @@
 /**
  * Mastery rounds: a correct answer clears the question; misses come back later in the round
- * and again in the next one. Ported from apps/web (`mastery.ts`, `mastery-sync.ts`): state is
- * kept in AsyncStorage per course and deck and synced last-write-wins through
- * `client.round` / `client.putRound`, so the web app and the phone share one round.
+ * and again in the next one. State is kept in AsyncStorage per course and deck and synced
+ * last-write-wins through `client.round` / `client.putRound`, so the Mac and the phone share one
+ * round.
  */
 import type { Client } from '@review/api'
 import { asyncKV, type KV } from './progress'

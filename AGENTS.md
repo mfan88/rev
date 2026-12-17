@@ -10,24 +10,24 @@
 
 ## Integrations
 
-- Backend contract docs: `docs/integrations/agent-api.md` (agent HTTP API), `packages/schema/src/index.ts` (pack format)
-- Providers: Cloudflare R2 (packs), Cloudflare Workers + D1 (agent API at `api.<domain>`, no login), Claude API (chat, grading)
+- Backend contract docs: `docs/integrations/server.md` (server HTTP API), `packages/schema/src/index.ts` (pack format), `packages/api/src/index.ts` (typed client)
+- Providers: the ZimaBoard server behind Cloudflare Tunnel + Access (`api.<domain>`), Claude API (chat, grading; called by `apps/server`), EAS (iPhone builds and updates), GitHub Releases (Mac updates)
 - Plans: `docs/integrations/<provider>-plan.md` (template: `.claude/templates/integration-plan.md`; must be APPROVED before any integration work)
 - Living docs: `docs/integrations/<provider>.md`
 
 ## Layers
 
-Custom stack (no techne preset): Svelte 5 SPA + Hono on Node + valibot schema.
+Custom stack (no techne preset): Expo Router (React Native + web export) + Tauri + Hono on Node + valibot schema.
 
 | Role | Paths | Pattern | Check |
 | --- | --- | --- | --- |
-| component | `apps/web/src/components/`, `apps/web/src/routes/<Route>.svelte` (markup only) | Svelte 5 runes component; typed `$props()`; scoped `<style>` using `app.css` tokens, no inline colors | `pnpm biome check <files> && pnpm --filter @review/web check` |
-| logic | `apps/web/src/lib/`, `apps/agent/src/*.ts`, `packages/schema/src/` | Plain TS modules / `.svelte.ts` rune stores; agent modules are pure functions + `runClaude()` | `pnpm biome check <files> && pnpm -r check` |
-| wiring | `apps/web/src/App.svelte` (route table), `apps/agent/src/index.ts` (Hono routes) | Route table / handlers only: parse input, call one logic function, map errors to status | `pnpm -r check && pnpm build` |
+| component | `apps/rev/src/components/`, `apps/rev/src/screens/*/` (markup only) | Function components; typed props; styles from `apps/rev/src/theme` tokens, no inline colors | `pnpm biome check <files> && pnpm --filter @review/rev check` |
+| logic | `apps/rev/src/lib/`, `apps/rev/src/hooks/`, `apps/server/src/*.ts`, `packages/*/src/` | Plain TS modules and hooks; storage and fetch injected so they test without a device | `pnpm biome check <files> && pnpm -r check` |
+| wiring | `apps/rev/src/app/` (routes), `apps/server/src/app.ts` (Hono routes) | Routes / handlers only: parse input, call one logic function, map errors to status | `pnpm -r check && pnpm build` |
 
 **Contract format:** TypeScript types and signatures. Pack data types come only from `@review/schema`.
-**Rules:** no new runtime dependencies without the PM's approval (bundle budget: initial JS ≤ 30 KB gzip; each route lazy-loaded); every fetch handles abort and error; no `any`; agent never gives claude write or Bash tools; agent code is erasable-syntax TS run directly by Node ≥ 24 (import with `.ts` extensions, no enums/namespaces).
-**QA:** unit `*.test.ts` beside source with Vitest · component tests only for interactive study widgets · e2e Playwright in `e2e/` for: card session re-queue, diagram upload → feedback, exam submit.
+**Rules:** no new runtime dependencies without the PM's approval; every fetch handles abort and error; no `any`; server code is erasable-syntax TS run directly by Node ≥ 24 (import with `.ts` extensions, no enums/namespaces).
+**QA:** unit `*.test.ts` beside source with Vitest; `packages/api` tests run the client against the real server app.
 
 ## QA
 
@@ -38,29 +38,28 @@ Custom stack (no techne preset): Svelte 5 SPA + Hono on Node + valibot schema.
 ## Commands
 
 - Install: `pnpm install`
-- Analyze: `pnpm check` (Biome + tsc + svelte-check)
+- Analyze: `pnpm check` (Biome + tsc + the content pack check)
 - Test: `pnpm test` · narrow: `pnpm --filter <pkg> exec vitest run <paths>`
 - Build: `pnpm build`
-- Dev: `pnpm dev:web` (serves fixture pack at /packs) · `pnpm dev:worker` (wrangler; needs `apps/worker/.dev.vars`)
+- Dev: `pnpm --filter @review/rev web` · server: see `apps/rev/README.md` (local server with `ALLOWED_ORIGIN=http://localhost:8081`)
 
 ## Project conventions
 
 - `apps/rev`: the Expo Router app (SDK 58) for iPhone and, as a web export in Tauri, the Mac. Tokens, components, routes and who owns what: `apps/rev/README.md`.
-- `apps/web`: Svelte 5 + Vite SPA, hash router in `src/lib/router.svelte.ts`, packs fetched from `VITE_PACKS_URL` (R2 custom domain). Deployed to Cloudflare Pages.
-- `apps/server`: the API on the ZimaBoard (Hono on Node 24, `node:sqlite`, packs on disk, device keys behind Cloudflare Access). Replaces `apps/worker`; see `docs/integrations/server.md`. Deploy: `docker compose up -d --build` in `/mnt/nvme/rev/review-shell`.
-- `apps/agent`: Hono API on the always-on device: `/health /chat /grade /progress /reload`. Spawns `claude -p` (Claude Max, not the API) through a FIFO queue. Exposed via cloudflared at `api.<domain>`, behind Cloudflare Access.
+- `apps/desktop`: the Tauri 2 Mac shell around `apps/rev/dist`; releases through `.github/workflows/desktop-release.yml`.
+- `apps/server`: the API on the ZimaBoard (Hono on Node 24, `node:sqlite`, packs on disk, device keys behind Cloudflare Access); see `docs/integrations/server.md`. Deploy: `docker compose up -d --build` in `/mnt/nvme/rev/review-shell`.
 - `packages/schema`: the pack contract (valibot). The `content/` build imports and validates against it.
 - `packages/grades`: the grade engine and `Course` types from ihatemygrades (final override, semester pages, estimated average), plus `CourseSchema`. Pure TS, no React.
 - `packages/api`: typed `fetch` client for `apps/server`, shared by the iPhone and Mac apps. Its tests run it against the real server app.
-- Progress: local-first IndexedDB event log in the browser, synced to `node:sqlite` on the agent.
-- Content is authored in `content/` (its own CLAUDE.md and agent roster) and published to R2. App sessions do not edit it.
+- Progress: local-first event log on each device (AsyncStorage), synced to `node:sqlite` on the server.
+- Content is authored with `content/` (its own CLAUDE.md and agent roster) and published to the server's packs folder. App sessions do not edit it.
 
 ## Hard rules
 
-- AI calls go through the Anthropic SDK in `apps/worker` (the key is a Worker secret, never in the repo or browser). The retiring `apps/agent` uses `claude -p`. See `docs/integrations/claude-api.md`.
-- Never commit `.env`, R2 credentials, tunnel credentials, or lecture material (`content/courses/*/raw/` except `raw/notes/`, `.snapshot/`, `.prose/`, `ledger.prev.json`; see `content/.gitignore`).
-- Never expose `<CODE>/agent/*` pack files to the browser.
-- No authentication: the agent API is public. CORS limits browser reads to the web app, and the Anthropic key's spending limit caps cost.
+- AI calls go through the Anthropic SDK in `apps/server` (the key is in the board's `secrets/server.env`, never in the repo or an app).
+- Never commit `.env`, tunnel or Access credentials, or lecture material (`content/courses/*/raw/` except `raw/notes/`, `.snapshot/`, `.prose/`, `ledger.prev.json`; see `content/.gitignore`).
+- Never serve `<CODE>/agent/*` or `_src/*` pack files to the apps.
+- Every route but `/health` and `/devices/pair` needs a paired device key; Cloudflare Access guards the hostname.
 
 ## Git
 

@@ -7,8 +7,6 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev:web": "pnpm --filter @review/web dev",
-    "dev:worker": "pnpm --filter @review/worker dev",
     "build": "pnpm -r build",
     "check": "biome check . && pnpm -r check",
     "test": "pnpm -r test",
@@ -16,7 +14,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
-    "@playwright/test": "1.65.1",
     "typescript": "5.9.3"
   }
 }

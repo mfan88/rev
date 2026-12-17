@@ -1,23 +1,22 @@
 # review-shell
 
-A fast, login-free study shell that loads modular course packs from Cloudflare R2. It offers docs, Anki-style cards, application practice, practice exams, and diagram questions graded by Claude, plus a course chat sidebar.
+rev: a login-free study app for iPhone and Mac. It offers docs, Anki-style cards, application practice, practice exams and diagram questions graded by Claude, plus a course chat, all from course packs served by a home server (a ZimaBoard).
 
 ```
-apps/web         Svelte 5 + Vite SPA (Cloudflare Pages)
-apps/worker      API on Cloudflare Workers, calls the Claude API (docs/integrations/claude-api.md)
-apps/agent       previous API on an always-on device, spawns `claude -p`; retired
-packages/schema  Course pack contract (valibot), with a sample pack in fixtures/
-infra/           cloudflared, R2 CORS/WAF, launchd/systemd templates
-content/         course-pack sources, pack build and R2 publishing (see content/README.md)
+apps/rev         Expo Router app: iPhone, and the web export the Mac app wraps
+apps/desktop     Tauri 2 Mac shell around the apps/rev web export
+apps/server      API on the ZimaBoard (Hono on Node 24, SQLite, packs on disk); docs/integrations/server.md
+packages/api     typed client for apps/server, shared by both apps
+packages/schema  course pack contract (valibot), with a sample pack in fixtures/
+packages/grades  grade calculator engine
+content/         course-pack tools and agents (see content/README.md)
+infra/           Dockerfiles, backups, systemd units
 ```
-
-Course content lives in `content/` (formerly the separate review-db folder). Its build validates packs against `packages/schema` and publishes them to R2; see `content/README.md`.
 
 ```bash
 pnpm install
-pnpm dev:web      # http://localhost:5173, serves the fixture pack at /packs
-pnpm dev:worker   # http://localhost:8787/health (copy apps/worker/.dev.vars.example to .dev.vars)
+pnpm --filter @review/rev web   # the app in a browser (set ALLOWED_ORIGIN on the server for its origin)
 pnpm check && pnpm test && pnpm build
 ```
 
-Requires Node ≥ 24 and pnpm. `pnpm check` also validates every course pack in `content/`.
+Requires Node ≥ 24 and pnpm. The server runs with `docker compose up -d --build` on the board.

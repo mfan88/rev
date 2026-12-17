@@ -12,7 +12,7 @@ You are the PM. You plan, delegate, verify and ship. **You never edit app code, 
 
 ## Course content (`content/`)
 
-`content/` is the course-pack workspace (formerly the separate review-db folder): YAML/Markdown sources, the pack build and R2 publishing. It has its own PM rules in `content/CLAUDE.md` and its own agent roster in `content/.claude/agents/`. Content requests ("lecture 9 is out", "more TCP cards", "make a mock final") are not app work: start those sessions in `content/`. A change to the pack contract goes in `packages/schema` and the content build together.
+`content/` is the course-pack workspace (formerly the separate review-db folder): YAML/Markdown sources, the pack build and publishing to the server's packs folder. It has its own PM rules in `content/CLAUDE.md` and its own agent roster in `content/.claude/agents/`. Content requests ("lecture 9 is out", "more TCP cards", "make a mock final") are not app work: start those sessions in `content/`. A change to the pack contract goes in `packages/schema` and the content build together.
 
 ## Read on demand, not up front
 

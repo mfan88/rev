@@ -1,8 +1,7 @@
 /**
  * Review progress on this device: FSRS card states and the append-only event log that the
- * server merges across devices (`client.pushProgress` / `client.progress`). Same model as the
- * web app (`apps/web/src/lib/progress.ts`, `fsrs.ts`), stored in AsyncStorage instead of
- * IndexedDB. Pure parts (schedule, applyEvents, pickDue) are exported for tests.
+ * server merges across devices (`client.pushProgress` / `client.progress`), stored in
+ * AsyncStorage. Pure parts (schedule, applyEvents, pickDue) are exported for tests.
  */
 import type { Client } from '@review/api'
 import type { Item, ReviewEvent } from '@review/schema'

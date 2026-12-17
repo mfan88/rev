@@ -1,7 +1,7 @@
 /**
- * Course pack contract shared by content/ (builder), apps/web (reader) and apps/agent.
+ * Course pack contract shared by content/ (builder), apps/rev (reader) and apps/server.
  *
- * Bucket layout (R2 `review-packs`):
+ * Pack store layout (the server's `data/packs`, served at `/packs/<key>`):
  *   index.json                       CourseIndex
  *   <CODE>/manifest.json             Manifest
  *   <CODE>/docs/<section>.html       prerendered doc sections
@@ -11,7 +11,7 @@
  *   <CODE>/exams/<id>.json           Exam
  *   <CODE>/banks/<id>.json           Bank (question bank; the shell draws seeded mock exams from it)
  *   <CODE>/search.json               SearchEntry[]
- *   <CODE>/agent/rubrics.json        DiagramRubric[] (blocked from public access, agent reads via S3)
+ *   <CODE>/agent/rubrics.json        DiagramRubric[] (never served to the apps; the server grades with it)
  */
 import * as v from 'valibot'
 
