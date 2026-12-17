@@ -28,16 +28,19 @@ describe('spacedCode', () => {
 
 describe('daysToFinal', () => {
   it('counts whole days in local time', () => {
-    expect(daysToFinal('SE3309', dec16)).toBe(1)
-    expect(daysToFinal('SE3309', new Date(2026, 11, 17, 23, 59))).toBe(0)
-    expect(daysToFinal('SE3309', new Date(2026, 11, 18))).toBe(-1)
+    expect(daysToFinal('SE3310', dec16)).toBe(3)
+    expect(daysToFinal('SE3310', new Date(2026, 11, 19, 23, 59))).toBe(0)
+    expect(daysToFinal('SE3310', new Date(2026, 11, 20))).toBe(-1)
     expect(daysToFinal('NOPE', dec16)).toBeNull()
+  })
+  it('treats a written final as past', () => {
+    expect(daysToFinal('SE3309', dec16)).toBe(-1)
   })
 })
 
 describe('greetingLine', () => {
   it('counts finals still ahead', () => {
-    expect(greetingLine(dec16, ['SE3309', 'SE3310', 'ECE4436'])).toMatch(/· 2 finals left$/)
+    expect(greetingLine(dec16, ['SE3309', 'SE3310', 'ECE4436'])).toMatch(/· 1 final left$/)
     expect(greetingLine(new Date(2026, 11, 20), ['SE3309', 'SE3310'])).not.toMatch(/left/)
   })
 })
@@ -59,8 +62,8 @@ describe('groupCourses', () => {
       'Winter 2027',
       'Full year',
     ])
-    expect(g[1]?.courses.map((c) => c.code)).toEqual(['SE3309', 'SE3310'])
-    expect(g[2]?.courses.map((c) => c.code)).toEqual(['ECE4436'])
+    expect(g[1]?.courses.map((c) => c.code)).toEqual(['SE3310'])
+    expect(g[2]?.courses.map((c) => c.code)).toEqual(['ECE4436', 'SE3309'])
   })
   it('lists each course once and skips past finals', () => {
     const g = groupCourses(all, ['SE3309'], new Date(2026, 11, 18))

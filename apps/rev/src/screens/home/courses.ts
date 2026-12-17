@@ -26,10 +26,11 @@ const FALLBACK: Omit<Look, 'short'> = { icon: 'book-open-text', tone: 'neutral' 
 
 /**
  * Final exam dates that are known, as local dates (YYYY-MM-DD) with an optional time (HH:MM).
- * Add a course here when its final is scheduled; courses without one are grouped by term.
+ * Add a course here when its final is scheduled; courses without one are grouped by term. Set
+ * `done` once it is written, so it leaves the countdown even on the day.
  */
-export const FINALS: Record<string, { date: string; time?: string }> = {
-  SE3309: { date: '2026-12-17' },
+export const FINALS: Record<string, { date: string; time?: string; done?: boolean }> = {
+  SE3309: { date: '2026-12-17', done: true },
   SE3310: { date: '2026-12-19' },
 }
 
@@ -51,6 +52,7 @@ const startOfDay = (t: Date) => new Date(t.getFullYear(), t.getMonth(), t.getDat
 export function daysToFinal(code: string, now: Date): number | null {
   const f = FINALS[code]
   if (!f) return null
+  if (f.done) return -1
   return Math.round((dayOf(f.date).getTime() - startOfDay(now).getTime()) / 86_400_000)
 }
 
