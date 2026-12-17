@@ -70,6 +70,9 @@ export default function HtmlDom({ html, colors: c, size, weight = 'regular', onL
     .rev-html table { border-collapse: collapse; margin: 0 0 12px; display: block; max-width: 100%; overflow-x: auto; }
     .rev-html th, .rev-html td { border: 1px solid ${c.borderDefault}; padding: 6px 8px; min-width: 5em; overflow-wrap: normal; word-break: normal; }
     .rev-html img, .rev-html svg { max-width: 100%; height: auto; }
+    /* KaTeX draws stretchy arrows, roots and accents as SVGs sized by their parent span; the rule above
+       would collapse them (height: auto), so \\xrightarrow showed only its label. */
+    .rev-html .katex svg { max-width: none; height: inherit; }
     .rev-html .katex-display { overflow-x: auto; overflow-y: hidden; }
     /* On web every Html's <style> is global, so size and weight are classes, not per-instance
        rules. Each Geist weight is its own family (expo-font); table cells stay regular. */
