@@ -1,6 +1,8 @@
 /**
  * Flashcards with FSRS scheduling: due cards first (oldest due first), then new ones, 20 per
- * sitting. Answer the card, then rate it; "Again" brings it back three cards later.
+ * sitting. Answer the card, then rate it; "Again" brings it back three cards later. With `unit`
+ * (a top-level section id) it is a self-paced pass instead: every card in that unit, due ones
+ * first, with no cap.
  * Every rating is a review event, synced with the server like the web app's.
  */
 import type { Item } from '@review/schema'
@@ -11,7 +13,14 @@ import { Button, NavHeader, Screen, Text } from '@/components'
 import { useLayout } from '@/hooks/use-layout'
 import { useTheme } from '@/hooks/use-theme'
 import { liveItems, loadDeck, loadManifest } from '@/lib/packs'
-import { type CardMap, type Grade, intervalLabel, pickDue, progress } from '@/lib/progress'
+import {
+  type CardMap,
+  type Grade,
+  intervalLabel,
+  orderAll,
+  pickDue,
+  progress,
+} from '@/lib/progress'
 import { REQUEUE_GAP } from '@/lib/rounds'
 import { useClient } from '@/lib/session-context'
 import { useRequest } from '@/lib/use-request'
@@ -29,14 +38,14 @@ import {
 } from './desktop'
 import { type Answer, emptyAnswer, isReady, type Marked, mark } from './lib/answers'
 import { hashSeed } from './lib/shuffle'
-import { clock, placeOf } from './lib/text'
+import { clock, placeOf, unitName, unitOf } from './lib/text'
 import { ActionBar, Progress, TitleRow, TutorButton } from './parts'
 import { Question } from './questions'
 import { useNow } from './use-now'
 
 const PER_SITTING = 20
 
-export function Flashcards({ code }: { code: string }) {
+export function Flashcards({ code, unit }: { code: string; unit?: string }) {
   const client = useClient()
   const { wide } = useLayout()
   const data = useRequest(async () => {
@@ -46,8 +55,11 @@ export function Flashcards({ code }: { code: string }) {
       loadDeck(client, code, 'cards'),
       progress.cardStates(code),
     ])
-    return { manifest, items: liveItems(deck), states }
-  }, [client, code])
+    const all = liveItems(deck)
+    const u = unit ? unitOf(manifest, unit) : undefined
+    const items = u ? all.filter((i) => unitOf(manifest, i.docRef)?.id === u.id) : all
+    return { manifest, items, states, heading: u ? unitName(u) : 'Flashcards', all: !!u }
+  }, [client, code, unit])
   const header = (right?: React.ReactNode) => (
     <>
       <NavHeader title={courseTitle(code, data.data?.manifest)} right={right} />
@@ -95,6 +107,8 @@ function Sitting({
   manifest,
   items,
   states: initial,
+  heading,
+  all,
 }: {
   code: string
   header: (right?: React.ReactNode) => React.ReactNode
@@ -102,10 +116,15 @@ function Sitting({
   manifest: Awaited<ReturnType<typeof loadManifest>>
   items: Item[]
   states: CardMap
+  heading: string
+  /** Every card in `items`, not just the due ones, and no per-sitting cap. */
+  all: boolean
 }) {
   const client = useClient()
   const [states, setStates] = useState(initial)
-  const [queue, setQueue] = useState(() => pickDue(initial, items, Date.now(), PER_SITTING))
+  const [queue, setQueue] = useState(() =>
+    all ? orderAll(initial, items, Date.now()) : pickDue(initial, items, Date.now(), PER_SITTING),
+  )
   const [total] = useState(queue.length)
   const [done, setDone] = useState(0)
   const [opened] = useState(() => Date.now())
@@ -131,7 +150,7 @@ function Sitting({
   }
 
   if (!card) {
-    const upcoming = [...states.values()].map((s) => s.due).filter((d) => d > Date.now())
+    const upcoming = items.flatMap((i) => states.get(i.id)?.due ?? []).filter((d) => d > Date.now())
     const next = upcoming.length ? Math.min(...upcoming) : undefined
     const summary = `${
       total
@@ -142,7 +161,7 @@ function Sitting({
     if (wide)
       return (
         <DeskPage footer={<DeskButton label="Back to practice" kind="secondary" onPress={back} />}>
-          <DeskHeader eyebrow="Flashcards" title={total ? 'Done for now' : 'Nothing due'} />
+          <DeskHeader eyebrow={heading} title={total ? 'Done for now' : 'Nothing due'} />
           <Text color="textSecondary">{summary}</Text>
         </DeskPage>
       )
@@ -156,7 +175,10 @@ function Sitting({
         }
       >
         <View style={styles.body}>
-          <TitleRow eyebrow="FLASHCARDS" title={total ? 'Done for now' : 'Nothing due'} />
+          <TitleRow
+            eyebrow={heading.toUpperCase()}
+            title={total ? 'Done for now' : 'Nothing due'}
+          />
           <Text color="textSecondary">{summary}</Text>
         </View>
       </Screen>

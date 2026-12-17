@@ -1,6 +1,6 @@
 /**
- * Practice home for a course: the practice round, flashcards with due counts, the diagram deck,
- * one row per final-exam bank section, and a way into exams and mocks. On a wide window it is a
+ * Practice home for a course: the practice round and flashcards with due counts (each also one
+ * row per unit), the diagram deck, one row per final-exam bank section, and a way into exams and mocks. On a wide window it is a
  * desktop page (the shell has the course and mode switch) and also lists flagged questions.
  */
 import type { Client } from '@review/api'
@@ -16,10 +16,10 @@ import { useRequest } from '@/lib/use-request'
 import { CourseMode } from '@/screens/learn/course-mode'
 import { useOpenTutor } from '@/screens/tutor/open'
 import { space } from '@/theme/tokens'
-import { courseTitle, sectionDeck } from './decks'
+import { courseTitle, sectionDeck, unitDeck } from './decks'
 import { DeskHeader, DeskPage } from './desktop'
 import { liveFlags } from './lib/flags'
-import { htmlToText, snippet } from './lib/text'
+import { htmlToText, itemsByUnit, snippet, unitName } from './lib/text'
 import { HubRow, TutorButton } from './parts'
 import { useFlags } from './use-flags'
 
@@ -47,7 +47,8 @@ export function PracticeHub({ code }: { code: string }) {
   const openTutor = useOpenTutor()
   const client = useClient()
   const hub = useRequest(() => loadHub(client, code), [client, code])
-  const [due, setDue] = useState<number>()
+  /** Ids of the cards due now (seen before and past their due time). */
+  const [dueIds, setDueIds] = useState<Set<string>>()
   const { wide } = useLayout()
   const { flags } = useFlags(code)
 
@@ -57,7 +58,9 @@ export function PracticeHub({ code }: { code: string }) {
     let live = true
     const count = () =>
       progress.cardStates(code).then((s) => {
-        if (live) setDue(pickDue(s, cards, Date.now()).filter((i) => s.has(i.id)).length)
+        if (!live) return
+        const due = pickDue(s, cards, Date.now()).filter((i) => s.has(i.id))
+        setDueIds(new Set(due.map((i) => i.id)))
       })
     void count()
     void progress.sync(client).then(count)
@@ -69,6 +72,12 @@ export function PracticeHub({ code }: { code: string }) {
   }, [hub.data, code, client])
 
   const d = hub.data
+  const dueBadge = (ids: { id: string }[]) => {
+    const n = dueIds ? ids.filter((i) => dueIds.has(i.id)).length : 0
+    return n ? `${n} due` : undefined
+  }
+  const cardUnits = d ? itemsByUnit(d.manifest, d.cards) : []
+  const questionUnits = d ? itemsByUnit(d.manifest, d.practice) : []
   const go = (deck: string) =>
     router.push({ pathname: '/course/[code]/practice', params: { code, deck } })
   const flagged =
@@ -151,9 +160,46 @@ export function PracticeHub({ code }: { code: string }) {
             tone="accent"
             title="Flashcards"
             detail={`${d.cards.length} cards, spaced so each comes back just before you'd forget it.`}
-            badge={due ? `${due} due` : undefined}
+            badge={dueBadge(d.cards)}
             onPress={() => router.push({ pathname: '/course/[code]/cards', params: { code } })}
           />
+        )}
+        {questionUnits.length > 1 && (
+          <View style={styles.group}>
+            <Text variant="labelXs" color="textMuted">
+              PRACTICE QUESTIONS · BY UNIT
+            </Text>
+            {questionUnits.map((u) => (
+              <HubRow
+                key={u.id}
+                icon="list-checks"
+                tone="neutral"
+                title={unitName(u)}
+                detail={`All ${u.items.length} question${u.items.length === 1 ? '' : 's'} in this unit`}
+                onPress={() => go(unitDeck(u.id))}
+              />
+            ))}
+          </View>
+        )}
+        {cardUnits.length > 1 && (
+          <View style={styles.group}>
+            <Text variant="labelXs" color="textMuted">
+              FLASHCARDS · BY UNIT
+            </Text>
+            {cardUnits.map((u) => (
+              <HubRow
+                key={u.id}
+                icon="cards"
+                tone="neutral"
+                title={unitName(u)}
+                detail={`All ${u.items.length} card${u.items.length === 1 ? '' : 's'}, at your own pace`}
+                badge={dueBadge(u.items)}
+                onPress={() =>
+                  router.push({ pathname: '/course/[code]/cards', params: { code, unit: u.id } })
+                }
+              />
+            ))}
+          </View>
         )}
         {d.diagrams.length > 0 && (
           <HubRow

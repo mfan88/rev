@@ -9,6 +9,7 @@ import {
   isDue,
   type KV,
   nextCursor,
+  orderAll,
   parsePull,
   pickDue,
   randomId,
@@ -50,6 +51,26 @@ describe('applyEvents', () => {
     const s = applyEvents(new Map(), [ev('1', 'a', DAY)])
     const out = applyEvents(s, [ev('0', 'a', 0)])
     expect(out.get('SE3309:a')).toEqual(s.get('SE3309:a'))
+  })
+})
+
+describe('orderAll', () => {
+  it('puts due and new cards first, then the rest by due date, without a cap', () => {
+    const st = (due: number): CardState => ({
+      due,
+      stability: 1,
+      difficulty: 5,
+      reps: 1,
+      lapses: 0,
+      last: 0,
+    })
+    const states = new Map([
+      ['due', st(50)],
+      ['late', st(900)],
+      ['soon', st(200)],
+    ])
+    const items = [mk('late'), mk('new'), mk('soon'), mk('gone', true), mk('due')]
+    expect(orderAll(states, items, 100).map((i) => i.id)).toEqual(['due', 'new', 'soon', 'late'])
   })
 })
 

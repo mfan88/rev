@@ -150,6 +150,24 @@ export function pickDue(
   return [...due.map((d) => d.item), ...fresh].slice(0, cap)
 }
 
+/**
+ * Every live card, for a self-paced pass through a set: what `pickDue` gives first, then the cards
+ * not due yet, soonest due first.
+ */
+export function orderAll(
+  states: ReadonlyMap<string, CardState>,
+  items: Item[],
+  now: number,
+): Item[] {
+  const first = pickDue(states, items, now)
+  const seen = new Set(first.map((i) => i.id))
+  const later = items
+    .filter((i) => !i.retired && !seen.has(i.id))
+    .map((item) => ({ item, at: states.get(item.id)?.due ?? 0 }))
+    .sort((a, b) => a.at - b.at)
+  return [...first, ...later.map((l) => l.item)]
+}
+
 export type PullResponse = { events: ReviewEvent[]; now: number }
 
 export function parsePull(b: unknown): PullResponse | undefined {

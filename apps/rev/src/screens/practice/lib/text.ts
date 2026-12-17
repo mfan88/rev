@@ -97,6 +97,48 @@ export function placeOf(
   return { unit, title: hit.s.title }
 }
 
+/** A top-level section of the course and its number, as `placeOf` counts them. */
+export type Unit = { id: string; n: number; title: string }
+
+/** The live top-level sections, numbered from 1 in course order (retired ones are skipped). */
+export function unitsOf(manifest: Pick<Manifest, 'sections'>): Unit[] {
+  return manifest.sections
+    .filter((s) => !s.retired)
+    .map((s, i) => ({ id: s.id, n: i + 1, title: s.title }))
+}
+
+/** "Unit 02 · Normalization": a unit's name in a list row or a page eyebrow. */
+export const unitName = (u: Unit) => `Unit ${String(u.n).padStart(2, '0')} · ${u.title}`
+
+/** The unit an item's `docRef` sits under, at any depth; undefined if it has none or it is gone. */
+export function unitOf(
+  manifest: Pick<Manifest, 'sections'>,
+  docRef: string | undefined,
+): Unit | undefined {
+  if (!docRef) return undefined
+  const has = (s: DocSection): boolean => s.id === docRef || (s.children ?? []).some((c) => has(c))
+  const live = manifest.sections.filter((s) => !s.retired)
+  const i = live.findIndex(has)
+  const s = live[i]
+  return s ? { id: s.id, n: i + 1, title: s.title } : undefined
+}
+
+/** The items under each unit that has any, in course order. Items with no unit are left out. */
+export function itemsByUnit(
+  manifest: Pick<Manifest, 'sections'>,
+  items: Item[],
+): (Unit & { items: Item[] })[] {
+  const by = new Map<string, Item[]>()
+  for (const item of items) {
+    const u = unitOf(manifest, item.docRef)
+    if (u) by.set(u.id, [...(by.get(u.id) ?? []), item])
+  }
+  return unitsOf(manifest).flatMap((u) => {
+    const its = by.get(u.id)
+    return its ? [{ ...u, items: its }] : []
+  })
+}
+
 /** mm:ss, or h:mm:ss past an hour. */
 export function clock(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000))

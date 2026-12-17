@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { texToText } from './tex'
-import { clock, clozeParts, htmlToText, placeOf, snippet, typeLabel } from './text'
+import {
+  clock,
+  clozeParts,
+  htmlToText,
+  itemsByUnit,
+  placeOf,
+  snippet,
+  typeLabel,
+  unitName,
+  unitOf,
+} from './text'
 
 describe('htmlToText', () => {
   it('drops tags, decodes entities and squeezes space', () => {
@@ -62,6 +72,42 @@ describe('labels', () => {
       title: 'BCNF decomposition',
     })
     expect(placeOf(m, 'nope')).toEqual({})
+  })
+  it('groups items by unit in course order, numbered like placeOf', () => {
+    const m = {
+      sections: [
+        { id: 'intro', title: 'Intro' },
+        { id: 'old', title: 'Old', retired: true, children: [{ id: 'gone', title: 'Gone' }] },
+        {
+          id: 'norm',
+          title: 'Normalization',
+          children: [{ id: 'nf', title: 'NF', children: [{ id: 'bcnf', title: 'BCNF' }] }],
+        },
+      ],
+    }
+    const card = (id: string, docRef?: string) => ({
+      id,
+      type: 'short' as const,
+      prompt: '',
+      accept: ['x'],
+      match: 'exact' as const,
+      ...(docRef ? { docRef } : {}),
+    })
+    const items = [
+      card('a', 'bcnf'),
+      card('b', 'intro'),
+      card('c'),
+      card('d', 'gone'),
+      card('e', 'norm'),
+    ]
+    const units = itemsByUnit(m, items)
+    expect(units.map((u) => [u.id, u.n, u.items.map((i) => i.id)])).toEqual([
+      ['intro', 1, ['b']],
+      ['norm', 2, ['a', 'e']],
+    ])
+    expect(unitOf(m, 'bcnf')).toEqual({ id: 'norm', n: 2, title: 'Normalization' })
+    expect(unitOf(m, 'gone')).toBeUndefined()
+    expect(unitName({ id: 'norm', n: 2, title: 'Normalization' })).toBe('Unit 02 · Normalization')
   })
   it('formats clocks and splits cloze text', () => {
     expect(clock(522_000)).toBe('08:42')
