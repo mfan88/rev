@@ -7,7 +7,7 @@ import type { Client } from '@review/api'
 import { router } from 'expo-router'
 import { type ReactNode, useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { Button, FloatingButton, NavHeader, Screen, Text } from '@/components'
+import { Button, NavHeader, Screen, Text } from '@/components'
 import { useLayout } from '@/hooks/use-layout'
 import { liveItems, loadBank, loadDeck, loadManifest } from '@/lib/packs'
 import { pickDue, progress } from '@/lib/progress'
@@ -20,7 +20,7 @@ import { courseTitle, sectionDeck } from './decks'
 import { DeskHeader, DeskPage } from './desktop'
 import { liveFlags } from './lib/flags'
 import { htmlToText, snippet } from './lib/text'
-import { HubRow } from './parts'
+import { HubRow, TutorButton } from './parts'
 import { useFlags } from './use-flags'
 
 async function loadHub(client: Client, code: string) {
@@ -89,14 +89,11 @@ export function PracticeHub({ code }: { code: string }) {
       <Screen
         header={
           <>
-            <NavHeader title={courseTitle(code, d?.manifest)} />
+            <NavHeader
+              title={courseTitle(code, d?.manifest)}
+              right={<TutorButton onPress={() => openTutor({ course: code })} />}
+            />
             <CourseMode code={code} mode="practice" />
-          </>
-        }
-        overlay={
-          <>
-            <View />
-            <FloatingButton label="Ask the tutor" onPress={() => openTutor({ course: code })} />
           </>
         }
       >

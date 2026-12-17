@@ -128,6 +128,28 @@ export function Verdict({ ok, label }: { ok: boolean; label: string }) {
   )
 }
 
+/**
+ * "Ask the tutor" for the phone practice screens: a 44 brand-filled sparkle in the header's
+ * right slot. It used to float over the content, where it covered the action bar's buttons.
+ */
+export function TutorButton({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Ask the tutor"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.tutor,
+        { backgroundColor: colors.brandPrimary },
+        pressed && { opacity: 0.7 },
+      ]}
+    >
+      <Icon name="sparkle" weight="fill" size={22} color="textOnBrand" />
+    </Pressable>
+  )
+}
+
 /** The bar pinned under the question: surface fill, top border, buttons side by side. */
 export function ActionBar({ children }: { children: ReactNode }) {
   const { colors } = useTheme()
@@ -260,6 +282,13 @@ export function resultLook(on: boolean, shouldBe: boolean, checked: boolean): To
 }
 
 export const styles = StyleSheet.create({
+  tutor: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.full,
+  },
   flex: { flex: 1 },
   titleRow: {
     flexDirection: 'row',

@@ -5,7 +5,8 @@
  */
 import { router } from 'expo-router'
 import { type ComponentRef, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native'
+import { Keyboard, ScrollView, StyleSheet, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   Button,
   ChatComposer,
@@ -22,6 +23,7 @@ import { radius, space } from '@/theme/tokens'
 import { type Context, conversation, type Msg, suggestions } from './conversation'
 import { renderMarkdown } from './markdown'
 import { ensureTextDecoderStream } from './text-decoder-stream'
+import { useKeyboardInset } from './use-keyboard-inset'
 
 ensureTextDecoderStream()
 
@@ -46,6 +48,17 @@ export function Tutor({ course, section, item, about, q }: Props) {
   )
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const asked = useRef(false)
+  // The composer rides on top of the iOS keyboard while it is open and drops back when it closes.
+  const root = useRef<ComponentRef<typeof View>>(null)
+  const keyboard = useKeyboardInset(root, useSafeAreaInsets().bottom)
+
+  // The list gets shorter when the keyboard opens: keep the latest message in view.
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidShow', () =>
+      scroll.current?.scrollToEnd({ animated: true }),
+    )
+    return () => sub.remove()
+  }, [])
 
   useEffect(() => {
     conversation.open(ctx)
@@ -65,10 +78,7 @@ export function Tutor({ course, section, item, about, q }: Props) {
   const subtitle = about ? `About ${about.charAt(0).toLowerCase()}${about.slice(1)}` : course
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <View ref={root} style={[styles.flex, { paddingBottom: keyboard }]}>
       <Screen
         edges={['bottom']}
         scroll={false}
@@ -132,7 +142,7 @@ export function Tutor({ course, section, item, about, q }: Props) {
           )}
         </ScrollView>
       </Screen>
-    </KeyboardAvoidingView>
+    </View>
   )
 }
 

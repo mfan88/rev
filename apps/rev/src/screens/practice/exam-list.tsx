@@ -8,7 +8,7 @@ import type { Bank, Exam } from '@review/schema'
 import { router, useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { Button, FloatingButton, NavHeader, Screen, SegmentedControl, Text } from '@/components'
+import { Button, NavHeader, Screen, SegmentedControl, Text } from '@/components'
 import { loadBank, loadExam, loadManifest } from '@/lib/packs'
 import { useClient } from '@/lib/session-context'
 import { useRequest } from '@/lib/use-request'
@@ -30,7 +30,7 @@ import {
   rememberMock,
   topicMap,
 } from './lib/mock'
-import { HubRow } from './parts'
+import { HubRow, TutorButton } from './parts'
 import { Field } from './questions/basic'
 
 const examKey = (code: string, id: string) => `exam:${code}:${id}`
@@ -88,14 +88,11 @@ export function ExamList({ code }: { code: string }) {
     <Screen
       header={
         <>
-          <NavHeader title={courseTitle(code, d?.manifest)} />
+          <NavHeader
+            title={courseTitle(code, d?.manifest)}
+            right={<TutorButton onPress={() => openTutor({ course: code })} />}
+          />
           <CourseMode code={code} mode="exam" />
-        </>
-      }
-      overlay={
-        <>
-          <View />
-          <FloatingButton label="Ask the tutor" onPress={() => openTutor({ course: code })} />
         </>
       }
     >

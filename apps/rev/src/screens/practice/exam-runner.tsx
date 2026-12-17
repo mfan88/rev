@@ -8,7 +8,7 @@ import type { Exam, Item } from '@review/schema'
 import { router } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
-import { Button, FloatingButton, Html, NavHeader, Screen, StatCard, Text } from '@/components'
+import { Button, Html, NavHeader, Screen, StatCard, Text } from '@/components'
 import { useTheme } from '@/hooks/use-theme'
 import { useOpenTutor } from '@/screens/tutor/open'
 import { radius, space } from '@/theme/tokens'
@@ -26,7 +26,7 @@ import {
 } from './lib/exam'
 import { hashSeed } from './lib/shuffle'
 import { clock, snippet } from './lib/text'
-import { ActionBar, HubRow, Pill, Progress, TitleRow } from './parts'
+import { ActionBar, HubRow, Pill, Progress, TitleRow, TutorButton } from './parts'
 import { Question } from './questions'
 import { useNow } from './use-now'
 
@@ -329,7 +329,19 @@ function Results({
         : { ...mark(item, answer), points: s.points[item.id] ?? 0 }
     return (
       <Screen
-        header={<NavHeader title={exam.title} onBack={() => setOpen(undefined)} />}
+        header={
+          <NavHeader
+            title={exam.title}
+            onBack={() => setOpen(undefined)}
+            right={
+              <TutorButton
+                onPress={() =>
+                  openTutor({ course: code, item: item.id, about: `Question ${open + 1}` })
+                }
+              />
+            }
+          />
+        }
         footer={
           <ActionBar>
             <Button
@@ -346,17 +358,6 @@ function Results({
               style={styles.flex}
             />
           </ActionBar>
-        }
-        overlay={
-          <>
-            <View />
-            <FloatingButton
-              label="Ask the tutor"
-              onPress={() =>
-                openTutor({ course: code, item: item.id, about: `Question ${open + 1}` })
-              }
-            />
-          </>
         }
       >
         <View style={styles.body}>

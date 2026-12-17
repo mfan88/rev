@@ -10,7 +10,7 @@ import type { Item } from '@review/schema'
 import { router } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { Button, FloatingButton, IconButton, NavHeader, Screen, Text } from '@/components'
+import { Button, IconButton, NavHeader, Screen, Text } from '@/components'
 import { useLayout } from '@/hooks/use-layout'
 import { progress } from '@/lib/progress'
 import {
@@ -40,7 +40,7 @@ import {
 import { type Answer, emptyAnswer, isReady, type Marked, mark } from './lib/answers'
 import { hashSeed } from './lib/shuffle'
 import { clock, placeOf, snippet } from './lib/text'
-import { ActionBar, HubRow, Progress, TitleRow } from './parts'
+import { ActionBar, HubRow, Progress, TitleRow, TutorButton } from './parts'
 import { Question } from './questions'
 import { useFlags } from './use-flags'
 import { useNow } from './use-now'
@@ -444,7 +444,14 @@ function Asking({
             <NavHeader
               title={courseTitle(code, info.manifest)}
               right={
-                <IconButton icon="dots-three" label="Round options" onPress={() => setMenu(true)} />
+                <View style={styles.headActions}>
+                  <TutorButton onPress={tutor} />
+                  <IconButton
+                    icon="dots-three"
+                    label="Round options"
+                    onPress={() => setMenu(true)}
+                  />
+                </View>
               }
             />
           )}
@@ -489,12 +496,6 @@ function Asking({
           />
         </ActionBar>
       }
-      overlay={
-        <>
-          <View />
-          <FloatingButton label="Ask the tutor" onPress={tutor} />
-        </>
-      }
     >
       <View style={styles.body}>
         <TitleRow
@@ -526,4 +527,5 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: space[20], paddingTop: space[12], paddingBottom: space[24], gap: 14 },
   menu: { gap: space[8], paddingHorizontal: space[20], paddingBottom: space[8] },
   deskStart: { flexDirection: 'row' },
+  headActions: { flexDirection: 'row', gap: space[8] },
 })

@@ -7,7 +7,7 @@ import type { Item } from '@review/schema'
 import { router } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { Button, FloatingButton, NavHeader, Screen, Text } from '@/components'
+import { Button, NavHeader, Screen, Text } from '@/components'
 import { useTheme } from '@/hooks/use-theme'
 import { liveItems, loadDeck, loadManifest } from '@/lib/packs'
 import { type CardMap, type Grade, intervalLabel, pickDue, progress } from '@/lib/progress'
@@ -21,7 +21,7 @@ import { courseTitle } from './decks'
 import { type Answer, emptyAnswer, isReady, type Marked, mark } from './lib/answers'
 import { hashSeed } from './lib/shuffle'
 import { clock, placeOf } from './lib/text'
-import { ActionBar, Progress, TitleRow } from './parts'
+import { ActionBar, Progress, TitleRow, TutorButton } from './parts'
 import { Question } from './questions'
 import { useNow } from './use-now'
 
@@ -38,15 +38,15 @@ export function Flashcards({ code }: { code: string }) {
     ])
     return { manifest, items: liveItems(deck), states }
   }, [client, code])
-  const header = (
+  const header = (right?: React.ReactNode) => (
     <>
-      <NavHeader title={courseTitle(code, data.data?.manifest)} />
+      <NavHeader title={courseTitle(code, data.data?.manifest)} right={right} />
       <CourseMode code={code} mode="practice" />
     </>
   )
   if (!data.data)
     return (
-      <Screen header={header}>
+      <Screen header={header()}>
         <View style={styles.body}>
           {data.error ? (
             <>
@@ -70,7 +70,7 @@ function Sitting({
   states: initial,
 }: {
   code: string
-  header: React.ReactNode
+  header: (right?: React.ReactNode) => React.ReactNode
   manifest: Awaited<ReturnType<typeof loadManifest>>
   items: Item[]
   states: CardMap
@@ -107,7 +107,7 @@ function Sitting({
     const next = upcoming.length ? Math.min(...upcoming) : undefined
     return (
       <Screen
-        header={header}
+        header={header()}
         footer={
           <ActionBar>
             <Button
@@ -168,7 +168,7 @@ function CardView({
   onRate,
 }: {
   code: string
-  header: React.ReactNode
+  header: (right?: React.ReactNode) => React.ReactNode
   manifest: Awaited<ReturnType<typeof loadManifest>>
   item: Item
   state: CardMap
@@ -190,7 +190,17 @@ function CardView({
   }
   return (
     <Screen
-      header={header}
+      header={header(
+        <TutorButton
+          onPress={() =>
+            openTutor({
+              course: code,
+              item: item.id,
+              about: `This card${place.title ? ` · ${place.title}` : ''}`,
+            })
+          }
+        />,
+      )}
       footer={
         <ActionBar>
           {result ? (
@@ -237,21 +247,6 @@ function CardView({
             </>
           )}
         </ActionBar>
-      }
-      overlay={
-        <>
-          <View />
-          <FloatingButton
-            label="Ask the tutor"
-            onPress={() =>
-              openTutor({
-                course: code,
-                item: item.id,
-                about: `This card${place.title ? ` · ${place.title}` : ''}`,
-              })
-            }
-          />
-        </>
       }
     >
       <View style={styles.body}>
