@@ -127,6 +127,8 @@ function Sitting({
   )
   const [total] = useState(queue.length)
   const [done, setDone] = useState(0)
+  /** Cards shown so far: keys the card view, so "Again" on the only card left still remounts it. */
+  const [turn, setTurn] = useState(0)
   const [opened] = useState(() => Date.now())
   const now = useNow()
 
@@ -140,6 +142,7 @@ function Sitting({
       .then(() => progress.sync(client))
     const [head, ...rest] = queue
     if (!head) return
+    setTurn((t) => t + 1)
     if (grade === 1) {
       const at = Math.min(REQUEUE_GAP, rest.length)
       setQueue([...rest.slice(0, at), head, ...rest.slice(at)])
@@ -186,7 +189,7 @@ function Sitting({
   }
   return (
     <CardView
-      key={`${card.id}:${queue.length}`}
+      key={`${card.id}:${turn}`}
       code={code}
       header={header}
       wide={wide}

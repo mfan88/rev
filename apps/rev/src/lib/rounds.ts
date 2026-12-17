@@ -58,6 +58,16 @@ export function deferMastery(s: MasteryState, now: number): MasteryState {
   return { ...s, queue: [...rest.slice(0, at), head, ...rest.slice(at)], updated: now }
 }
 
+/**
+ * Identifies the question on screen, so the question view remounts (fresh answer, "Next" works)
+ * whenever the round moves on. It includes the head's miss count because a miss on the last
+ * question left puts that same question back at the head with the queue unchanged in length.
+ */
+export const turnKey = (s: MasteryState): string => {
+  const head = s.queue[0] ?? ''
+  return `${s.round}:${head}:${s.queue.length}:${s.misses[head] ?? 0}`
+}
+
 export const cleared = (s: MasteryState): number => s.order.length - s.queue.length
 
 export const roundDone = (s: MasteryState): boolean => s.queue.length === 0
