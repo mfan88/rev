@@ -2,12 +2,16 @@
  * 03 · Practice question (Figma 11:147) for a mastery round: one question at a time, checked as
  * you go; a miss comes back three questions later and again next round. Answers are logged as
  * review events (first try good = 3, a miss = 1) and synced with the server.
+ *
+ * On a wide window the same round renders in the desktop layout from `desktop.tsx`
+ * (Review Web 9:924 and 9:1263), with a Flag toggle kept per course on this device.
  */
 import type { Item } from '@review/schema'
 import { router } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Button, FloatingButton, IconButton, NavHeader, Screen, Text } from '@/components'
+import { useLayout } from '@/hooks/use-layout'
 import { progress } from '@/lib/progress'
 import {
   answerMastery,
@@ -24,11 +28,20 @@ import { useRequest } from '@/lib/use-request'
 import { CourseMode } from '@/screens/learn/course-mode'
 import { space } from '@/theme/tokens'
 import { courseTitle, type DeckInfo, loadDeckInfo } from './decks'
+import {
+  DeskActions,
+  DeskButton,
+  DeskHeader,
+  DeskPage,
+  DeskProgress,
+  QuestionCard,
+} from './desktop'
 import { type Answer, emptyAnswer, isReady, type Marked, mark } from './lib/answers'
 import { hashSeed } from './lib/shuffle'
 import { clock, placeOf, snippet } from './lib/text'
 import { ActionBar, HubRow, Progress, TitleRow } from './parts'
 import { Question } from './questions'
+import { useFlags } from './use-flags'
 import { useNow } from './use-now'
 import { useRound } from './use-round'
 
@@ -42,6 +55,7 @@ export function PracticeSession({
   item?: string
 }) {
   const client = useClient()
+  const { wide } = useLayout()
   const info = useRequest(() => loadDeckInfo(client, code, deck), [client, code, deck])
   const title = courseTitle(code, info.data?.manifest)
   const header = (
@@ -50,22 +64,52 @@ export function PracticeSession({
       <CourseMode code={code} mode="practice" />
     </>
   )
-  if (!info.data)
-    return (
+  if (!info.data) {
+    const body = info.error ? (
+      <>
+        <Text color="dangerDefault">{`Couldn't load practice: ${info.error.message}`}</Text>
+        {wide ? (
+          <View style={styles.deskStart}>
+            <DeskButton label="Try again" kind="secondary" onPress={info.reload} />
+          </View>
+        ) : (
+          <Button label="Try again" kind="secondary" onPress={info.reload} />
+        )}
+      </>
+    ) : (
+      <Text color="textMuted">Loading questions…</Text>
+    )
+    return wide ? (
+      <DeskPage>{body}</DeskPage>
+    ) : (
       <Screen header={header}>
-        <View style={styles.body}>
-          {info.error ? (
-            <>
-              <Text color="dangerDefault">{`Couldn't load practice: ${info.error.message}`}</Text>
-              <Button label="Try again" kind="secondary" onPress={info.reload} />
-            </>
-          ) : (
-            <Text color="textMuted">Loading questions…</Text>
-          )}
-        </View>
+        <View style={styles.body}>{body}</View>
       </Screen>
     )
-  return <Round code={code} info={info.data} header={header} start={item} />
+  }
+  return <Round code={code} info={info.data} header={header} start={item} wide={wide} />
+}
+
+/** The iPhone screen, or on a wide window the desktop page (no header: the shell has one). */
+function Page({
+  wide,
+  header,
+  footer,
+  deskFooter,
+  children,
+}: {
+  wide: boolean
+  header: React.ReactNode
+  footer?: React.ReactNode
+  deskFooter?: React.ReactNode
+  children: React.ReactNode
+}) {
+  if (wide) return <DeskPage footer={deskFooter}>{children}</DeskPage>
+  return (
+    <Screen header={header} footer={footer}>
+      <View style={styles.body}>{children}</View>
+    </Screen>
+  )
 }
 
 function Round({
@@ -73,11 +117,13 @@ function Round({
   info,
   header,
   start,
+  wide,
 }: {
   code: string
   info: DeckInfo
   header: React.ReactNode
   start?: string
+  wide: boolean
 }) {
   const client = useClient()
   const ids = useMemo(() => info.items.map((i) => i.id), [info.items])
@@ -85,6 +131,7 @@ function Round({
   const { state, apply } = useRound(client, code, info.key, ids)
   const opened = useRef(Date.now())
   const now = useNow()
+  const { flags, toggle: toggleFlag } = useFlags(code)
 
   // `?item=` (e.g. from Learn) brings that question to the front of the round once.
   const jumped = useRef(false)
@@ -102,27 +149,37 @@ function Round({
 
   if (!info.items.length)
     return (
-      <Screen header={header}>
-        <View style={styles.body}>
-          <Text color="textMuted">Nothing to practice here yet.</Text>
-        </View>
-      </Screen>
+      <Page wide={wide} header={header}>
+        <Text color="textMuted">Nothing to practice here yet.</Text>
+      </Page>
     )
   if (!state)
     return (
-      <Screen header={header}>
-        <View style={styles.body}>
-          <Text color="textMuted">Loading your round…</Text>
-        </View>
-      </Screen>
+      <Page wide={wide} header={header}>
+        <Text color="textMuted">Loading your round…</Text>
+      </Page>
     )
 
   const restart = () => apply((_s, t) => startMastery(shuffled(ids), t))
   if (roundDone(state)) {
     const hard = struggled(state)
+    const again = () => apply((s, t) => nextRound(s, t))
     return (
-      <Screen
+      <Page
+        wide={wide}
         header={header}
+        deskFooter={
+          <>
+            <DeskButton label="Start over" kind="secondary" onPress={restart} />
+            {hard.length > 0 && (
+              <DeskButton
+                label={`Round ${state.round + 1} (${hard.length})`}
+                icon="arrow-right"
+                onPress={again}
+              />
+            )}
+          </>
+        }
         footer={
           <ActionBar>
             <Button label="Start over" kind="secondary" onPress={restart} style={styles.flex} />
@@ -130,41 +187,43 @@ function Round({
               <Button
                 label={`Round ${state.round + 1} (${hard.length})`}
                 icon="arrow-right"
-                onPress={() => apply((s, t) => nextRound(s, t))}
+                onPress={again}
                 style={styles.flex}
               />
             )}
           </ActionBar>
         }
       >
-        <View style={styles.body}>
+        {wide ? (
+          <DeskHeader eyebrow={`Round ${state.round}`} title="Round complete" />
+        ) : (
           <TitleRow eyebrow={`ROUND ${state.round}`} title="Round complete" />
-          <Text color="textSecondary">
-            {hard.length
-              ? `All ${state.order.length} cleared. ${hard.length} took more than one try; the next round brings them back, hardest first.`
-              : `All ${state.order.length} cleared, every one right first time.`}
-          </Text>
-          {hard.slice(0, 10).map((h) => (
-            <HubRow
-              key={h.id}
-              icon="target"
-              tone="warning"
-              title={snippet(byId.get(h.id)?.prompt ?? h.id, 60)}
-              detail={`Missed ${h.misses}×`}
-              onPress={() =>
-                router.push({
-                  pathname: '/tutor',
-                  params: {
-                    course: code,
-                    item: h.id,
-                    about: snippet(byId.get(h.id)?.prompt ?? h.id, 40),
-                  },
-                })
-              }
-            />
-          ))}
-        </View>
-      </Screen>
+        )}
+        <Text color="textSecondary">
+          {hard.length
+            ? `All ${state.order.length} cleared. ${hard.length} took more than one try; the next round brings them back, hardest first.`
+            : `All ${state.order.length} cleared, every one right first time.`}
+        </Text>
+        {hard.slice(0, 10).map((h) => (
+          <HubRow
+            key={h.id}
+            icon="target"
+            tone="warning"
+            title={snippet(byId.get(h.id)?.prompt ?? h.id, 60)}
+            detail={`Missed ${h.misses}×`}
+            onPress={() =>
+              router.push({
+                pathname: '/tutor',
+                params: {
+                  course: code,
+                  item: h.id,
+                  about: snippet(byId.get(h.id)?.prompt ?? h.id, 40),
+                },
+              })
+            }
+          />
+        ))}
+      </Page>
     )
   }
 
@@ -189,6 +248,9 @@ function Round({
       onDefer={() => apply((s, t) => deferMastery(s, t))}
       onRestart={restart}
       about={`Question ${done + 1}`}
+      wide={wide}
+      flagged={flags.includes(id)}
+      onFlag={() => toggleFlag(id)}
     />
   )
 }
@@ -208,6 +270,9 @@ function Asking({
   onDefer,
   onRestart,
   about,
+  wide,
+  flagged,
+  onFlag,
 }: {
   code: string
   info: DeckInfo
@@ -223,6 +288,9 @@ function Asking({
   onRestart: () => void
   /** Tutor subtitle start, e.g. "Question 4". */
   about: string
+  wide: boolean
+  flagged: boolean
+  onFlag: () => void
 }) {
   const client = useClient()
   const [answer, setAnswer] = useState<Answer | undefined>(item ? emptyAnswer(item) : undefined)
@@ -256,13 +324,24 @@ function Asking({
     setResult(r)
   }
 
-  const next = () => {
-    if (!result) return
+  const log = (r: Marked) => {
     // Grade 1 on the first miss this round; 3 only for a clean first-time answer.
     if (!missed) {
-      void progress.record(code, item.id, result.correct ? 3 : 1).then(() => progress.sync(client))
+      void progress.record(code, item.id, r.correct ? 3 : 1).then(() => progress.sync(client))
     }
+  }
+  const next = () => {
+    if (!result) return
+    log(result)
     onAnswered(result.correct)
+  }
+  // Desktop "Review later" once answered: a miss already comes back three questions on, so it
+  // is the same as Next; a right answer is logged and kept in the round instead of cleared.
+  const later = () => {
+    if (!result) return
+    if (!result.correct) return next()
+    log(result)
+    onDefer()
   }
 
   const diagramPending = item.type === 'diagram' && !result
@@ -288,6 +367,72 @@ function Asking({
           onPress: () => void check(),
           disabled: judging || !isReady(answer),
         }
+
+  const tutor = () =>
+    router.push({
+      pathname: '/tutor',
+      params: {
+        course: code,
+        item: item.id,
+        about: `${about}${place.title ? ` · ${place.title}` : ''}`,
+      },
+    })
+
+  if (wide)
+    return (
+      <DeskPage>
+        <DeskHeader
+          eyebrow={place.unit ?? info.title}
+          title={place.title ?? info.title}
+          time={time}
+          flagged={flagged}
+          onFlag={onFlag}
+        />
+        <DeskProgress label={label} value={value} />
+        <QuestionCard
+          actions={
+            <DeskActions onTutor={tutor}>
+              {result ? (
+                <DeskButton
+                  label="Review later"
+                  icon="bookmark-simple"
+                  kind="secondary"
+                  disabled={result.correct && !canDefer}
+                  onPress={later}
+                />
+              ) : (
+                <DeskButton
+                  label={diagramPending ? 'Review later' : 'Skip'}
+                  kind="secondary"
+                  disabled={!canDefer || judging}
+                  onPress={onDefer}
+                />
+              )}
+              <DeskButton
+                label={primary.label}
+                icon={result ? 'arrow-right' : diagramPending ? undefined : 'check'}
+                disabled={primary.disabled}
+                onPress={primary.onPress}
+              />
+            </DeskActions>
+          }
+        >
+          <Question
+            course={code}
+            item={item}
+            answer={answer}
+            onChange={setAnswer}
+            result={result}
+            aiFeedback={aiFeedback}
+            locked={judging}
+            seed={seed}
+            multiple={info.multiple}
+            onAutoCheck={(a) => void check(a)}
+            onSubmit={() => void check()}
+          />
+        </QuestionCard>
+      </DeskPage>
+    )
 
   return (
     <Screen
@@ -350,19 +495,7 @@ function Asking({
       overlay={
         <>
           <View />
-          <FloatingButton
-            label="Ask the tutor"
-            onPress={() =>
-              router.push({
-                pathname: '/tutor',
-                params: {
-                  course: code,
-                  item: item.id,
-                  about: `${about}${place.title ? ` · ${place.title}` : ''}`,
-                },
-              })
-            }
-          />
+          <FloatingButton label="Ask the tutor" onPress={tutor} />
         </>
       }
     >
@@ -395,4 +528,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   body: { paddingHorizontal: space[20], paddingTop: space[12], paddingBottom: space[24], gap: 14 },
   menu: { gap: space[8], paddingHorizontal: space[20], paddingBottom: space[8] },
+  deskStart: { flexDirection: 'row' },
 })
