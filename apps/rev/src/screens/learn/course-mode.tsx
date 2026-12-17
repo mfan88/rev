@@ -1,5 +1,5 @@
 /**
- * The Learn / Practice switch under the course header (Figma "Mode"). Shared by streams A and B:
+ * The Learn / Practice / Exam switch under the course header (Figma "Mode"). Shared by streams A and B:
  * change it only with both in mind.
  */
 import { router } from 'expo-router'
@@ -10,9 +10,12 @@ import { space } from '@/theme/tokens'
 const modes = [
   { value: 'learn', label: 'Learn' },
   { value: 'practice', label: 'Practice' },
+  { value: 'exam', label: 'Exam' },
 ] as const
 
-export function CourseMode({ code, mode }: { code: string; mode: 'learn' | 'practice' }) {
+export type Mode = (typeof modes)[number]['value']
+
+export function CourseMode({ code, mode }: { code: string; mode: Mode }) {
   return (
     <View style={styles.base}>
       <SegmentedControl
@@ -20,11 +23,15 @@ export function CourseMode({ code, mode }: { code: string; mode: 'learn' | 'prac
         value={mode}
         onChange={(m) =>
           m !== mode &&
-          router.replace(
-            m === 'learn'
-              ? { pathname: '/course/[code]', params: { code } }
-              : { pathname: '/course/[code]/practice', params: { code } },
-          )
+          router.replace({
+            pathname:
+              m === 'learn'
+                ? '/course/[code]'
+                : m === 'practice'
+                  ? '/course/[code]/practice'
+                  : '/course/[code]/exam',
+            params: { code },
+          })
         }
       />
     </View>

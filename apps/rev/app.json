@@ -29,6 +29,13 @@
     "plugins": [
       "expo-router",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "rev uses your photos to grade a hand-drawn diagram.",
+          "cameraPermission": "rev uses the camera to photograph a hand-drawn diagram for grading."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#FAF8F4",
