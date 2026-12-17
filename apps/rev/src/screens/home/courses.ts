@@ -125,3 +125,21 @@ export function groupCourses(courses: HomeCourse[], pins: string[], now: Date): 
   }
   return out
 }
+
+/** What Home shows of a course's review progress: share of practice items seen, and how many are due. */
+export type Mastery = { practiced: number; due: number }
+
+export function masteryOf(
+  states: ReadonlyMap<string, { due: number }>,
+  practiceCount: number,
+  now: number,
+): Mastery | null {
+  if (!states.size || !practiceCount) return null
+  let due = 0
+  for (const s of states.values()) if (s.due <= now) due++
+  return { practiced: Math.min(100, Math.round((states.size / practiceCount) * 100)), due }
+}
+
+/** "62% practiced · 5 due". */
+export const masteryLabel = (m: Mastery) =>
+  `${m.practiced}% practiced${m.due ? ` · ${m.due} due` : ''}`

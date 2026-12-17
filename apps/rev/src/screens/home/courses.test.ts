@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { daysToFinal, greetingLine, groupCourses, type HomeCourse, spacedCode } from './courses'
+import {
+  daysToFinal,
+  greetingLine,
+  groupCourses,
+  type HomeCourse,
+  masteryLabel,
+  masteryOf,
+  spacedCode,
+} from './courses'
 
 const course = (code: string, term?: string): HomeCourse => ({
   code,
@@ -61,5 +69,21 @@ describe('groupCourses', () => {
     expect(g.find((s) => s.title === 'Exams this week')?.courses.map((c) => c.code)).toEqual([
       'SE3310',
     ])
+  })
+})
+
+describe('masteryOf', () => {
+  const now = 1_000
+  it('is null before any review', () => {
+    expect(masteryOf(new Map(), 10, now)).toBeNull()
+  })
+  it('counts practiced share and due cards', () => {
+    const states = new Map([
+      ['a', { due: 500 }],
+      ['b', { due: 5_000 }],
+    ])
+    const m = masteryOf(states, 8, now)
+    expect(m).toEqual({ practiced: 25, due: 1 })
+    expect(m && masteryLabel(m)).toBe('25% practiced · 1 due')
   })
 })

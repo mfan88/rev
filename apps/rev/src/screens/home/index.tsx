@@ -4,7 +4,7 @@
  */
 import type { Manifest } from '@review/schema'
 import { router } from 'expo-router'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import {
   CourseRow,
@@ -16,6 +16,7 @@ import {
   Wordmark,
 } from '@/components'
 import { loadIndex, loadManifest } from '@/lib/packs'
+import { progress } from '@/lib/progress'
 import { useClient } from '@/lib/session-context'
 import { useRequest } from '@/lib/use-request'
 import { space } from '@/theme/tokens'
@@ -26,19 +27,22 @@ import {
   groupCourses,
   type HomeCourse,
   lookOf,
+  type Mastery,
+  masteryLabel,
+  masteryOf,
   OWNER,
   spacedCode,
 } from './courses'
 import { usePins } from './use-pins'
 
 /** Third line of a row: the final's date when known, else what the pack holds. */
-function metaOf(c: HomeCourse, now: Date, longAnswers: boolean): string {
+function metaOf(c: HomeCourse, now: Date, longAnswers: boolean, m: Mastery | null): string {
   const d = daysToFinal(c.code, now)
   if (d !== null && d >= 0) {
-    if (d === 0) return 'Final today'
-    if (d === 1) return 'Final tomorrow'
-    return finalLabel(c.code) ?? ''
+    const when = d === 0 ? 'Final today' : d === 1 ? 'Final tomorrow' : (finalLabel(c.code) ?? '')
+    return m?.due ? `${when} · ${m.due} due` : when
   }
+  if (m) return masteryLabel(m)
   if (longAnswers) return 'Predicted long answers ready'
   const parts = [`${c.counts.sections} sections`]
   if (c.counts.practice) parts.push(`${c.counts.practice} practice`)
@@ -46,6 +50,33 @@ function metaOf(c: HomeCourse, now: Date, longAnswers: boolean): string {
 }
 
 const hasPredicted = (m?: Manifest) => !!m?.exams.some((e) => /predicted/i.test(e.title))
+
+/** Review progress per course from the progress store; syncs once and follows later reviews. */
+function useMastery(courses: HomeCourse[], now: Date) {
+  const client = useClient()
+  const [out, setOut] = useState<Record<string, Mastery | null>>({})
+  useEffect(() => {
+    if (!courses.length) return
+    let live = true
+    const read = async () => {
+      const entries = await Promise.all(
+        courses.map(async (c) => {
+          const states = await progress.cardStates(c.code)
+          return [c.code, masteryOf(states, c.counts.practice, now.getTime())] as const
+        }),
+      )
+      if (live) setOut(Object.fromEntries(entries))
+    }
+    void read()
+    void progress.sync(client)
+    const off = progress.subscribe(() => void read())
+    return () => {
+      live = false
+      off()
+    }
+  }, [courses, client, now])
+  return out
+}
 
 export function Home() {
   const client = useClient()
@@ -58,6 +89,7 @@ export function Home() {
     return index.courses.map((c, i) => ({ ...c, term: manifests[i]?.term, manifest: manifests[i] }))
   }, [client])
   const now = useMemo(() => new Date(), [])
+  const mastery = useMastery(data.data ?? [], now)
   const courses = data.data ?? []
   const sections = useMemo(() => groupCourses(courses, pins, now), [courses, pins, now])
   const tutorCourse = pins[0] ?? sections[0]?.courses[0]?.code
@@ -119,7 +151,7 @@ export function Home() {
                 key={c.code}
                 title={look.short}
                 detail={spacedCode(c.code)}
-                meta={metaOf(c, now, hasPredicted(course?.manifest))}
+                meta={metaOf(c, now, hasPredicted(course?.manifest), mastery[c.code] ?? null)}
                 icon={look.icon}
                 tone={look.tone}
                 pinned={pins.includes(c.code)}
