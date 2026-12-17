@@ -45,8 +45,8 @@ export default function HtmlDom({ html, colors: c, size, onLink }: Props) {
     }
     .rev-html pre code { background: transparent; padding: 0; color: inherit; }
     .rev-html pre .shiki, .rev-html pre span { background: transparent !important; }
-    .rev-html table { border-collapse: collapse; margin: 0 0 12px; }
-    .rev-html th, .rev-html td { border: 1px solid ${c.borderDefault}; padding: 6px 8px; }
+    .rev-html table { border-collapse: collapse; margin: 0 0 12px; display: block; max-width: 100%; overflow-x: auto; }
+    .rev-html th, .rev-html td { border: 1px solid ${c.borderDefault}; padding: 6px 8px; min-width: 5em; overflow-wrap: normal; word-break: normal; }
     .rev-html img, .rev-html svg { max-width: 100%; height: auto; }
     .rev-html .katex-display { overflow-x: auto; overflow-y: hidden; }
   `

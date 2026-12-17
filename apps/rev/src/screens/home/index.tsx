@@ -1,10 +1,11 @@
 /**
- * 01 · Home. Stream A owns this folder. Stub: lists the courses from the server's pack index.
- * To do (Figma 9:2): greeting line with exam countdown, terms as sections, course icons/tones,
- * pinned courses, search, and the AI chat button.
+ * 01 · Home (Figma 9:2): greeting with the finals countdown, pinned courses, this week's exams,
+ * then every course by term. Long-press a course to pin it. Search and the AI tutor float on top.
  */
+import type { Manifest } from '@review/schema'
 import { router } from 'expo-router'
-import { StyleSheet, View } from 'react-native'
+import { useMemo } from 'react'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import {
   CourseRow,
   FloatingButton,
@@ -14,60 +15,147 @@ import {
   Text,
   Wordmark,
 } from '@/components'
-import { loadIndex } from '@/lib/packs'
+import { loadIndex, loadManifest } from '@/lib/packs'
 import { useClient } from '@/lib/session-context'
 import { useRequest } from '@/lib/use-request'
 import { space } from '@/theme/tokens'
+import {
+  daysToFinal,
+  finalLabel,
+  greetingLine,
+  groupCourses,
+  type HomeCourse,
+  lookOf,
+  OWNER,
+  spacedCode,
+} from './courses'
+import { usePins } from './use-pins'
+
+/** Third line of a row: the final's date when known, else what the pack holds. */
+function metaOf(c: HomeCourse, now: Date, longAnswers: boolean): string {
+  const d = daysToFinal(c.code, now)
+  if (d !== null && d >= 0) {
+    if (d === 0) return 'Final today'
+    if (d === 1) return 'Final tomorrow'
+    return finalLabel(c.code) ?? ''
+  }
+  if (longAnswers) return 'Predicted long answers ready'
+  const parts = [`${c.counts.sections} sections`]
+  if (c.counts.practice) parts.push(`${c.counts.practice} practice`)
+  return parts.join(' · ')
+}
+
+const hasPredicted = (m?: Manifest) => !!m?.exams.some((e) => /predicted/i.test(e.title))
 
 export function Home() {
   const client = useClient()
-  const index = useRequest(() => loadIndex(client), [client])
+  const { pins, toggle } = usePins()
+  const data = useRequest(async () => {
+    const index = await loadIndex(client)
+    const manifests = await Promise.all(
+      index.courses.map((c) => loadManifest(client, c.code).catch(() => undefined)),
+    )
+    return index.courses.map((c, i) => ({ ...c, term: manifests[i]?.term, manifest: manifests[i] }))
+  }, [client])
+  const now = useMemo(() => new Date(), [])
+  const courses = data.data ?? []
+  const sections = useMemo(() => groupCourses(courses, pins, now), [courses, pins, now])
+  const tutorCourse = pins[0] ?? sections[0]?.courses[0]?.code
+
   return (
     <Screen
       header={
         <View style={styles.top}>
           <Wordmark />
-          <IconButton icon="calculator" label="Grades" onPress={() => router.push('/grades')} />
+          <IconButton
+            kind="surface"
+            icon="chart-bar"
+            label="Grades"
+            onPress={() => router.push('/grades')}
+          />
         </View>
       }
       overlay={
         <>
-          <FloatingButton kind="surface" icon="magnifying-glass" label="Search" />
-          <FloatingButton label="Ask the tutor" />
+          <FloatingButton
+            kind="surface"
+            icon="magnifying-glass"
+            label="Search all courses"
+            onPress={() => router.push('/search')}
+          />
+          <FloatingButton
+            label="Ask the tutor"
+            onPress={() =>
+              tutorCourse && router.push({ pathname: '/tutor', params: { course: tutorCourse } })
+            }
+          />
         </>
       }
+      contentStyle={styles.content}
     >
       <View style={styles.greeting}>
-        <Text variant="h1">Keep going</Text>
+        <Text color="textSecondary">
+          {greetingLine(
+            now,
+            courses.map((c) => c.code),
+          )}
+        </Text>
+        <Text variant="h1">Keep going, {OWNER}</Text>
       </View>
-      <SectionHeader title="Courses" />
-      {index.error && (
+      {data.loading && !data.data && <ActivityIndicator style={styles.pad} />}
+      {data.error && (
         <Text color="dangerDefault" style={styles.pad}>
-          {index.error.message}
+          {data.error.message}
         </Text>
       )}
-      {index.data?.courses.map((c) => (
-        <CourseRow
-          key={c.code}
-          title={c.code}
-          detail={c.title}
-          meta={`${c.counts.sections} sections · ${c.counts.practice} practice`}
-          icon="book-open-text"
-          onPress={() => router.push({ pathname: '/course/[code]', params: { code: c.code } })}
-        />
+      {sections.map((s) => (
+        <View key={s.title}>
+          <SectionHeader title={s.title} />
+          {s.courses.map((c) => {
+            const look = lookOf(c)
+            const course = courses.find((x) => x.code === c.code)
+            return (
+              <CourseRow
+                key={c.code}
+                title={look.short}
+                detail={spacedCode(c.code)}
+                meta={metaOf(c, now, hasPredicted(course?.manifest))}
+                icon={look.icon}
+                tone={look.tone}
+                pinned={pins.includes(c.code)}
+                onPress={() =>
+                  router.push({ pathname: '/course/[code]', params: { code: c.code } })
+                }
+                onLongPress={() => toggle(c.code)}
+              />
+            )
+          })}
+        </View>
       ))}
+      {!!courses.length && (
+        <Text variant="bodySm" color="textMuted" style={styles.hint}>
+          Long-press a course to pin it.
+        </Text>
+      )}
     </Screen>
   )
 }
 
 const styles = StyleSheet.create({
   top: {
-    height: 48,
+    height: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: space[20],
   },
-  greeting: { paddingHorizontal: space[20], paddingVertical: space[8] },
-  pad: { paddingHorizontal: space[20] },
+  content: { paddingBottom: 120 },
+  greeting: {
+    paddingHorizontal: space[20],
+    paddingTop: space[8],
+    paddingBottom: space[12],
+    gap: 4,
+  },
+  pad: { paddingHorizontal: space[20], paddingVertical: space[12] },
+  hint: { paddingHorizontal: space[20], paddingTop: space[16] },
 })

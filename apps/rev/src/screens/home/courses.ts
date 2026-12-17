@@ -1,0 +1,127 @@
+/**
+ * Home's course list: how each course looks, when its final is, and how the list is grouped.
+ * Pure functions, tested in courses.test.ts.
+ */
+import type { CourseSummary } from '@review/schema'
+import type { IconName } from '@/components'
+import type { Tone } from '@/theme/tokens'
+
+/** The person the app greets. rev has one user. */
+export const OWNER = 'Marcus'
+
+type Look = { short: string; icon: IconName; tone: Tone }
+
+/** Short name, tile icon and tone per course (Figma 01 · Home). */
+export const COURSE_LOOK: Record<string, Look> = {
+  SE3309: { short: 'Databases', icon: 'database', tone: 'brand' },
+  SE3316: { short: 'Web Technology', icon: 'globe', tone: 'accent' },
+  SE3310: { short: 'Theory of Computing', icon: 'function', tone: 'warning' },
+  ECE4436: { short: 'Networking', icon: 'share-network', tone: 'success' },
+  SE3352: { short: 'Software Design', icon: 'compass', tone: 'brand' },
+  SE3351: { short: 'Software Project Mgmt', icon: 'kanban', tone: 'neutral' },
+  PHYS2300: { short: 'Quantum Computation', icon: 'atom', tone: 'accent' },
+}
+
+const FALLBACK: Omit<Look, 'short'> = { icon: 'book-open-text', tone: 'neutral' }
+
+/**
+ * Final exam dates that are known, as local dates (YYYY-MM-DD) with an optional time (HH:MM).
+ * Add a course here when its final is scheduled; courses without one are grouped by term.
+ */
+export const FINALS: Record<string, { date: string; time?: string }> = {
+  SE3309: { date: '2026-12-17' },
+  SE3310: { date: '2026-12-19' },
+}
+
+/** "SE3309" → "SE 3309". */
+export const spacedCode = (code: string) => code.replace(/^([A-Z]+)(\d)/, '$1 $2')
+
+export function lookOf(c: Pick<CourseSummary, 'code' | 'title'>): Look {
+  return COURSE_LOOK[c.code] ?? { short: c.title, ...FALLBACK }
+}
+
+/** Midnight local time of a YYYY-MM-DD date. */
+const dayOf = (ymd: string) => {
+  const [y, m, d] = ymd.split('-').map(Number)
+  return new Date(y ?? 0, (m ?? 1) - 1, d ?? 1)
+}
+const startOfDay = (t: Date) => new Date(t.getFullYear(), t.getMonth(), t.getDate())
+
+/** Days from today to the final: 0 = today, negative = past, null = unknown. */
+export function daysToFinal(code: string, now: Date): number | null {
+  const f = FINALS[code]
+  if (!f) return null
+  return Math.round((dayOf(f.date).getTime() - startOfDay(now).getTime()) / 86_400_000)
+}
+
+/** "Final · Thu, Dec 17 · 9:00 AM", or null when no date is known. */
+export function finalLabel(code: string): string | null {
+  const f = FINALS[code]
+  if (!f) return null
+  const day = dayOf(f.date).toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  })
+  if (!f.time) return `Final · ${day}`
+  const [h, m] = f.time.split(':').map(Number)
+  const at = new Date(2000, 0, 1, h, m).toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+  return `Final · ${day} · ${at}`
+}
+
+/** "Thursday, Dec 17 · 2 finals left" (the count only when some finals are still ahead). */
+export function greetingLine(now: Date, codes: string[]): string {
+  const day = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
+  const left = codes.filter((c) => (daysToFinal(c, now) ?? -1) >= 0).length
+  return left ? `${day} · ${left} final${left === 1 ? '' : 's'} left` : day
+}
+
+const SEASONS = ['winter', 'spring', 'summer', 'fall']
+
+/** Sort key for a term like "Fall 2026": year, then season. Undated terms ("Full year") sort last. */
+function termKey(term: string): number {
+  const y = Number(term.match(/\d{4}/)?.[0])
+  if (!y) return Number.MAX_SAFE_INTEGER
+  const s = SEASONS.findIndex((n) => term.toLowerCase().includes(n))
+  return y * 10 + (s < 0 ? 5 : s)
+}
+
+export type HomeCourse = CourseSummary & { term?: string }
+export type HomeSection = { title: string; courses: HomeCourse[] }
+
+/**
+ * Pinned courses first, then finals in the next 7 days (soonest first), then every other course
+ * by term. A course appears once, in the first group that takes it.
+ */
+export function groupCourses(courses: HomeCourse[], pins: string[], now: Date): HomeSection[] {
+  const left = new Map(courses.map((c) => [c.code, c]))
+  const take = (codes: string[]) =>
+    codes.flatMap((code) => {
+      const c = left.get(code)
+      if (!c) return []
+      left.delete(code)
+      return [c]
+    })
+  const out: HomeSection[] = []
+  const pinned = take(pins)
+  if (pinned.length) out.push({ title: 'Pinned', courses: pinned })
+  const soon = [...left.values()]
+    .map((c) => ({ code: c.code, d: daysToFinal(c.code, now) }))
+    .filter((x): x is { code: string; d: number } => x.d !== null && x.d >= 0 && x.d <= 7)
+    .sort((a, b) => a.d - b.d)
+    .map((x) => x.code)
+  const week = take(soon)
+  if (week.length) out.push({ title: 'Exams this week', courses: week })
+  const byTerm = new Map<string, HomeCourse[]>()
+  for (const c of left.values()) {
+    const t = c.term ?? 'Other'
+    byTerm.set(t, [...(byTerm.get(t) ?? []), c])
+  }
+  for (const t of [...byTerm.keys()].sort((a, b) => termKey(a) - termKey(b))) {
+    out.push({ title: t, courses: byTerm.get(t) ?? [] })
+  }
+  return out
+}

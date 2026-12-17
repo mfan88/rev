@@ -13,6 +13,8 @@ type Props = {
   tone?: Tone
   pinned?: boolean
   onPress?: () => void
+  /** Home uses it to pin or unpin. */
+  onLongPress?: () => void
 }
 
 /** List/Course row: Home's row for one course. 96 tall with a 72 tile. */
@@ -24,6 +26,7 @@ export function CourseRow({
   tone: t = 'brand',
   pinned,
   onPress,
+  onLongPress,
 }: Props) {
   const { colors } = useTheme()
   const { bg, fg } = tones[t]
@@ -31,6 +34,7 @@ export function CourseRow({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
+      onLongPress={onLongPress}
       style={({ pressed }) => [styles.base, pressed && { backgroundColor: colors.bgSubtle }]}
     >
       <View style={[styles.tile, { backgroundColor: colors[bg] }]}>

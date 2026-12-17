@@ -63,6 +63,7 @@ function Routes() {
             }}
           />
           <Stack.Screen name="grades" />
+          <Stack.Screen name="search" />
         </Stack.Protected>
         <Stack.Protected guard={!paired}>
           <Stack.Screen name="pair" />

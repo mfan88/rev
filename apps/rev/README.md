@@ -59,6 +59,7 @@ Rules:
 | --- | --- | --- |
 | `/pair` | `app/pair.tsx` | `screens/pair` (no frame) |
 | `/` | `app/index.tsx` | `screens/home` (01 · Home, 9:2) |
+| `/search` | `app/search.tsx` | `screens/search` (search across every course, from Home) |
 | `/course/[code]?section=` | `app/course/[code]/index.tsx` | `screens/learn` (02 · Learn, 10:98) |
 | `/course/[code]/practice?deck=&item=` | `app/course/[code]/practice.tsx` | `screens/practice` (03 · Practice question, 11:147) |
 | `/course/[code]/long-answers` | `app/course/[code]/long-answers.tsx` | `screens/long-answers` (05 · Long answers, 12:354) |
@@ -82,7 +83,7 @@ Phase D is built by three streams at once. Each owns its folders and edits nothi
 
 Shared, frozen during the streams (change only through the lead thread):
 `components/*`, `theme/*`, `hooks/*`, `lib/session*.ts(x)`, `lib/packs.ts`, `lib/use-request.ts`,
-`lib/fetch*.ts`, `lib/secure-storage*.ts`, `app/_layout.tsx`, `app/course/[code]/_layout.tsx`,
+`lib/fetch*.ts`, `lib/storage.ts` (local preferences, keys prefixed by feature), `lib/secure-storage*.ts`, `app/_layout.tsx`, `app/course/[code]/_layout.tsx`,
 `screens/learn/course-mode.tsx` (A and B both render it), `app.json`, `package.json`.
 
 - A component only one stream needs goes in that stream's `screens/<name>/` folder. If two
