@@ -29,9 +29,16 @@ const FALLBACK: Omit<Look, 'short'> = { icon: 'book-open-text', tone: 'neutral' 
  * Add a course here when its final is scheduled; courses without one are grouped by term. Set
  * `done` once it is written, so it leaves the countdown even on the day.
  */
-export const FINALS: Record<string, { date: string; time?: string; done?: boolean }> = {
+export const FINALS: Record<
+  string,
+  { date: string; time?: string; room?: string; done?: boolean }
+> = {
   SE3309: { date: '2026-12-17', done: true },
-  SE3310: { date: '2026-12-19' },
+  // Accommodated start times and rooms from Examination Services.
+  SE3352: { date: '2026-12-17', time: '09:00', room: 'AHB-3B15' },
+  SE3310: { date: '2026-12-19', time: '09:00', room: 'UCC 61' },
+  SE3316: { date: '2026-12-20', time: '14:00', room: 'IGAB ON010' },
+  SE3351: { date: '2026-12-22', time: '18:15', room: 'AHB-3B15' },
 }
 
 /** "SE3309" → "SE 3309". */
@@ -57,6 +64,25 @@ export function daysToFinal(code: string, now: Date): number | null {
 }
 
 /** "Final · Thu, Dec 17 · 9:00 AM", or null when no date is known. */
+/** "9:00 AM · UCC 61", or null when neither is known. */
+export function finalWhere(code: string): string | null {
+  const f = FINALS[code]
+  if (!f) return null
+  const parts: string[] = []
+  if (f.time) {
+    const [h, m] = f.time.split(':').map(Number)
+    parts.push(
+      new Date(2000, 0, 1, h, m).toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+      }),
+    )
+  }
+  if (f.room) parts.push(f.room)
+  return parts.length ? parts.join(' · ') : null
+}
+
+/** "Final · Sat, Dec 19 · 9:00 AM · UCC 61", or null when no date is known. */
 export function finalLabel(code: string): string | null {
   const f = FINALS[code]
   if (!f) return null
@@ -65,13 +91,8 @@ export function finalLabel(code: string): string | null {
     month: 'short',
     day: 'numeric',
   })
-  if (!f.time) return `Final · ${day}`
-  const [h, m] = f.time.split(':').map(Number)
-  const at = new Date(2000, 0, 1, h, m).toLocaleTimeString('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-  return `Final · ${day} · ${at}`
+  const where = finalWhere(code)
+  return where ? `Final · ${day} · ${where}` : `Final · ${day}`
 }
 
 /** "Thursday, Dec 17 · 2 finals left" (the count only when some finals are still ahead). */

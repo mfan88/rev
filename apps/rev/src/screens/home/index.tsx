@@ -23,6 +23,7 @@ import { space } from '@/theme/tokens'
 import {
   daysToFinal,
   finalLabel,
+  finalWhere,
   greetingLine,
   groupCourses,
   type HomeCourse,
@@ -39,7 +40,9 @@ import { usePins } from './use-pins'
 function metaOf(c: HomeCourse, now: Date, longAnswers: boolean, m: Mastery | null): string {
   const d = daysToFinal(c.code, now)
   if (d !== null && d >= 0) {
-    const when = d === 0 ? 'Final today' : d === 1 ? 'Final tomorrow' : (finalLabel(c.code) ?? '')
+    const where = finalWhere(c.code)
+    const soon = d === 0 ? 'Final today' : d === 1 ? 'Final tomorrow' : null
+    const when = soon ? [soon, where].filter(Boolean).join(' · ') : (finalLabel(c.code) ?? '')
     return m?.due ? `${when} · ${m.due} due` : when
   }
   if (m) return masteryLabel(m)

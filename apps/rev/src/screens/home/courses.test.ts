@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   daysToFinal,
+  finalLabel,
+  finalWhere,
   greetingLine,
   groupCourses,
   type HomeCourse,
@@ -54,7 +56,7 @@ describe('groupCourses', () => {
     course('PHYS2300', 'Winter 2027'),
   ]
   it('orders pinned, this week, then terms', () => {
-    const g = groupCourses([...all, course('SE3351', 'Full year')], ['SE3352'], dec16)
+    const g = groupCourses([...all, course('XX1000', 'Full year')], ['SE3352'], dec16)
     expect(g.map((s) => s.title)).toEqual([
       'Pinned',
       'Exams this week',
@@ -88,5 +90,13 @@ describe('masteryOf', () => {
     const m = masteryOf(states, 8, now)
     expect(m).toEqual({ practiced: 25, due: 1 })
     expect(m && masteryLabel(m)).toBe('25% practiced · 1 due')
+  })
+})
+
+describe('finalLabel', () => {
+  it('shows the day, start time and room', () => {
+    expect(finalLabel('SE3310')).toBe('Final · Sat, Dec 19 · 9:00 AM · UCC 61')
+    expect(finalWhere('SE3351')).toBe('6:15 PM · AHB-3B15')
+    expect(finalLabel('NOPE')).toBeNull()
   })
 })
