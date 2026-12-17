@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Badge, Html, Icon, type IconName, ProgressBar, Text } from '@/components'
+import { MathText } from '@/components/html/math-text'
 import { useTheme } from '@/hooks/use-theme'
 import { type Colors, radius, shadow, space, type Tone, tones } from '@/theme/tokens'
 
@@ -235,8 +236,11 @@ export function Pill({
   icon,
   style,
   dashed,
+  html,
 }: {
   label: string
+  /** The label's pack HTML; shown instead of `label` when it holds math. */
+  html?: string
   look?: ToggleLook
   onPress?: () => void
   disabled?: boolean
@@ -267,9 +271,13 @@ export function Pill({
       ]}
     >
       {icon ? <Icon name={icon} size={16} color={l.fg} /> : null}
-      <Text variant="labelMd" color={l.fg} style={styles.pillText}>
-        {label}
-      </Text>
+      {html ? (
+        <MathText html={html} variant="labelMd" color={l.fg} style={styles.pillText} />
+      ) : (
+        <Text variant="labelMd" color={l.fg} style={styles.pillText}>
+          {label}
+        </Text>
+      )}
     </Pressable>
   )
 }

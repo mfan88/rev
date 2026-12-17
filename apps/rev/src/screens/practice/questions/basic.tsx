@@ -3,6 +3,7 @@ import type { ClozeItem, McqItem, OrderItem, ShortItem } from '@review/schema'
 import { useMemo, useState } from 'react'
 import { StyleSheet, TextInput, View } from 'react-native'
 import { type OptionState, QuizOption, Text } from '@/components'
+import { MathText } from '@/components/html/math-text'
 import { useTheme } from '@/hooks/use-theme'
 import { shuffled } from '@/lib/rounds'
 import { radius, space, type as typeRamp } from '@/theme/tokens'
@@ -71,6 +72,7 @@ export function McqQuestion({
           key={orig}
           letter={LETTERS[pos] ?? '?'}
           answer={texts[orig] ?? ''}
+          html={item.options[orig]}
           state={stateOf(orig)}
           disabled={locked || !!result}
           onPress={() => {
@@ -234,6 +236,7 @@ export function OrderQuestion({
             </View>
             <Pill
               label={s ? htmlToText(s) : 'Empty'}
+              html={s || undefined}
               dashed={!s}
               look={done ? (ok ? 'correct' : 'wrong') : s ? 'on' : 'default'}
               disabled={locked || done || !s}
@@ -249,6 +252,7 @@ export function OrderQuestion({
             <Pill
               key={`${b}-${i}`}
               label={htmlToText(b)}
+              html={b}
               disabled={locked}
               onPress={() => place(b)}
             />
@@ -261,7 +265,7 @@ export function OrderQuestion({
             Right order:
           </Text>
           {item.blocks.map((b, i) => (
-            <Text key={`ans-${i}`} variant="bodyMd">{`${i + 1}. ${htmlToText(b)}`}</Text>
+            <MathText key={`ans-${i}`} html={`${i + 1}. ${b}`} />
           ))}
         </View>
       )}
