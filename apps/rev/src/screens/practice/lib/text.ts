@@ -40,9 +40,15 @@ export function decodeEntities(s: string): string {
  * the rest is left as is. Without this, stripping tags prints the formula three times (MathML, TeX, HTML).
  */
 export function mathToText(html: string, pad = ''): string {
-  return html.replace(
-    /<span class="katex(?:-display)?">[\s\S]*?<annotation encoding="application\/x-tex">([\s\S]*?)<\/annotation>[\s\S]*?<\/span><\/span><\/span>(?:<\/span>)?/g,
-    (_m, tex: string) => `${pad}${texToText(decodeEntities(tex.trim()))}${pad}`,
+  const write = (_m: string, tex: string) => `${pad}${texToText(decodeEntities(tex.trim()))}${pad}`
+  return (
+    html
+      // Fill-in-the-blank text: HTML-only KaTeX with its source in data-tex, ended by <!--/katex-->.
+      .replace(/<span class="katex(?:-display)?" data-tex="([^"]*)">[\s\S]*?<!--\/katex-->/g, write)
+      .replace(
+        /<span class="katex(?:-display)?">[\s\S]*?<annotation encoding="application\/x-tex">([\s\S]*?)<\/annotation>[\s\S]*?<\/span><\/span><\/span>(?:<\/span>)?/g,
+        write,
+      )
   )
 }
 
