@@ -55,6 +55,8 @@ jobs:
           args: --bundles app,dmg
           owner: mfan88
           repo: rev-releases
+          # The tag lives in rev-releases, so point it at that repo's branch, not this commit.
+          commitish: main
           tagName: rev-mac-v__VERSION__
           releaseName: rev __VERSION__
           releaseDraft: false
