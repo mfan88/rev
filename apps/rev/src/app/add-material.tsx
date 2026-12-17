@@ -27,6 +27,7 @@ export default function AddMaterialRoute() {
       initialCourse={course ?? previousCourse(navigation.getState() as NavState | undefined)}
       initialType={type}
       onClose={close}
+      onProgress={(c) => router.replace(`/jobs?course=${c}` as Href)}
     />
   )
 }

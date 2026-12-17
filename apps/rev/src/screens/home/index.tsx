@@ -19,6 +19,7 @@ import { loadIndex, loadManifest } from '@/lib/packs'
 import { progress } from '@/lib/progress'
 import { useClient } from '@/lib/session-context'
 import { useRequest } from '@/lib/use-request'
+import { JobsBanner } from '@/screens/jobs/banner'
 import { space } from '@/theme/tokens'
 import {
   daysToFinal,
@@ -152,6 +153,7 @@ export function Home() {
         </Text>
         <Text variant="h1">Keep going, {OWNER}</Text>
       </View>
+      <JobsBanner />
       {data.loading && !data.data && <ActivityIndicator style={styles.pad} />}
       {data.error && (
         <Text color="dangerDefault" style={styles.pad}>

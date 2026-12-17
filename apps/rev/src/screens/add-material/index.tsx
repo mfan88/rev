@@ -46,11 +46,14 @@ export function AddMaterialDialog({
   initialCourse,
   initialType,
   onClose,
+  onProgress,
 }: {
   initialCourse?: string
   /** Preselected type chip, e.g. `outline` from the Grades page's Add course. */
   initialType?: string
   onClose: () => void
+  /** Opens the course's pack jobs, offered once files are added. */
+  onProgress?: (course: string) => void
 }) {
   const { colors } = useTheme()
   const client = useClient()
@@ -97,7 +100,7 @@ export function AddMaterialDialog({
   }
 
   const footer = done
-    ? `${added} ${added === 1 ? 'file' : 'files'} added`
+    ? `${added} ${added === 1 ? 'file' : 'files'} added · building the study pack`
     : summary(pending.length, type, course && spacedCode(course))
 
   return (
@@ -258,6 +261,18 @@ export function AddMaterialDialog({
             <Text variant="bodySm" color="textMuted" style={styles.grow} numberOfLines={1}>
               {footer}
             </Text>
+            {done && onProgress && course && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => onProgress(course)}
+                style={({ pressed }) => [
+                  styles.action,
+                  pressed && { backgroundColor: colors.bgSubtle },
+                ]}
+              >
+                <Text variant="bodyMdStrong">See progress</Text>
+              </Pressable>
+            )}
             {!done && (
               <Pressable
                 accessibilityRole="button"

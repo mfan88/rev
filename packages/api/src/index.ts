@@ -76,6 +76,24 @@ export type Upload = {
   sha256: string
   created: number
 }
+export type JobStatus = 'queued' | 'running' | 'paused' | 'done' | 'failed'
+/** A pack job: the content agents turning one upload into study material. */
+export type Job = {
+  id: string
+  course: string
+  type: string
+  files: string[]
+  status: JobStatus
+  attempts: number
+  created: number
+  started: number | null
+  finished: number | null
+  /** When a job paused by the Claude plan's usage limit is tried again. */
+  retryAt: number | null
+  error: string | null
+  /** What the run added, once it is done. */
+  summary: string | null
+}
 /** A file to upload: a Blob needs a name, a File carries its own. */
 export type UploadFile = File | { name: string; blob: Blob }
 /** A pack file: `notModified` when the server matched `etag`, so the cached copy is current. */
@@ -201,7 +219,45 @@ export function createClient(opts: ClientOptions) {
         if ('blob' in f) form.append('files', f.blob, f.name)
         else form.append('files', f, f.name)
       }
-      return json<{ uploads: Upload[] }>('/uploads', { method: 'POST', body: form, signal })
+      return json<{ uploads: Upload[]; job: string }>('/uploads', {
+        method: 'POST',
+        body: form,
+        signal,
+      })
+    },
+
+    /** Pack jobs, newest first (30), optionally for one course. */
+    jobs: (course?: string, signal?: AbortSignal) =>
+      json<{ jobs: Job[] }>(course ? `/jobs?course=${path(course)}` : '/jobs', { signal }),
+    job: (id: string, signal?: AbortSignal) => json<{ job: Job }>(`/jobs/${path(id)}`, { signal }),
+    /** Puts a failed or paused job back in the queue. */
+    retryJob: (id: string) => json<{ job: Job }>(`/jobs/${path(id)}/retry`, { method: 'POST' }),
+    /**
+     * Follows a job's log: `onLog` gets the text from the start and then as it grows, `onJob`
+     * each status change. Resolves with the last status once the job is done or failed.
+     */
+    async followJob(
+      id: string,
+      on: { log: (text: string) => void; job: (job: Job) => void },
+      signal?: AbortSignal,
+    ): Promise<Job | undefined> {
+      const res = await send(`/jobs/${path(id)}/log`, { signal })
+      if (!res.body) throw new ApiError(502, 'empty reply')
+      const parse = sseParser()
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+      let last: Job | undefined
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) return last
+        for (const e of parse(value)) {
+          const data = JSON.parse(e.data) as { text?: string; job?: Job }
+          if (e.event === 'log' && data.text) on.log(data.text)
+          else if (e.event === 'job' && data.job) {
+            last = data.job
+            on.job(data.job)
+          }
+        }
+      }
     },
     judge: (course: string, itemId: string, answer: string, signal?: AbortSignal) =>
       json<Judgement>('/judge', body('POST', { course, itemId, answer }, signal)),

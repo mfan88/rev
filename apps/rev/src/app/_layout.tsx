@@ -65,6 +65,7 @@ function Routes() {
         />
         <Stack.Screen name="grades" />
         <Stack.Screen name="search" />
+        <Stack.Screen name="jobs" />
         <Stack.Screen
           name="add-material"
           options={{ presentation: 'transparentModal', animation: 'fade' }}

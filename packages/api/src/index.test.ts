@@ -80,7 +80,7 @@ it('parses SSE split across chunks', () => {
 
 it('uploads course material and surfaces a refused file', async () => {
   const { api } = setup()
-  const { uploads } = await api.upload('SE3309', 'lecture', [
+  const { uploads, job } = await api.upload('SE3309', 'lecture', [
     new File(['%PDF-1.7'], 'unit13.pdf'),
     { name: 'notes.md', blob: new Blob(['# Notes']) },
   ])
@@ -88,6 +88,12 @@ it('uploads course material and surfaces a refused file', async () => {
     ['unit13.pdf', 'lecture', 8],
     ['notes.md', 'lecture', 7],
   ])
+  const { jobs } = await api.jobs('SE3309')
+  expect(jobs.map((j) => [j.id, j.status, j.files])).toEqual([
+    [job, 'queued', ['unit13.pdf', 'notes.md']],
+  ])
+  expect((await api.job(job)).job.course).toBe('SE3309')
+  await expect(api.retryJob(job)).rejects.toMatchObject({ status: 409 })
   await expect(api.upload('SE3309', 'lecture', [new File(['x'], 'run.sh')])).rejects.toMatchObject({
     status: 400,
     message: 'run.sh: only PDF, PPTX, DOCX or Markdown files',
