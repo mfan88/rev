@@ -9,6 +9,9 @@ import { radius, space, tones } from '@/theme/tokens'
 import { Icon, type IconName } from '../icon'
 import { Text } from '../text'
 
+/** The sidebar's width when open. */
+export const SIDEBAR_WIDTH = 256
+
 type Item = { label: string; icon: IconName; href: string; exact?: boolean }
 
 /** Desktop sidebar: search, add material, navigation and the course list. */
@@ -127,7 +130,7 @@ export function Sidebar() {
 }
 
 const styles = StyleSheet.create({
-  root: { width: 256, flexGrow: 0, borderRightWidth: 1 },
+  root: { width: SIDEBAR_WIDTH, flexGrow: 0, borderRightWidth: 1 },
   content: { padding: space[12], gap: space[4] },
   field: {
     height: 38,
