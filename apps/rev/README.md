@@ -1,0 +1,92 @@
+# rev (apps/rev)
+
+The Expo Router app for iPhone and, as a web export inside Tauri, the Mac (Linear POO-113).
+Expo SDK 58, React Native 0.88, React 19.3. Design source: the [Review Mobile Figma](https://www.figma.com/design/yvh2x5mvgoOiIRVjWoLGbY/Review-Mobile).
+
+## Commands
+
+Run from the repo root (on the ZimaBoard, inside `node:24-slim` as uid 1000; there is no host node).
+
+| What | Command |
+| --- | --- |
+| Type check | `pnpm --filter @review/rev check` |
+| Unit tests (plain TS in `src/lib`) | `pnpm --filter @review/rev test` |
+| Web export (what CI builds, what Tauri will wrap) | `pnpm --filter @review/rev build` |
+| Dev server | `pnpm --filter @review/rev start` (iOS with Expo Go or a dev build, web with `w`) |
+| Add a dependency | `cd apps/rev && pnpm exec expo install <pkg>` (keeps versions on SDK 58) |
+
+`EXPO_PUBLIC_API_URL` points the app at another server, e.g. a local one:
+
+```sh
+# a scratch server with a copy of the packs, never the live data dir
+mkdir -p /tmp/revdata && cp -r /mnt/nvme/rev/data/packs /tmp/revdata/
+DATA_DIR=/tmp/revdata ALLOWED_ORIGIN=http://localhost:8081 PORT=8791 node apps/server/src/index.ts
+DATA_DIR=/tmp/revdata node apps/server/src/cli.ts pair      # prints a pairing code
+EXPO_PUBLIC_API_URL=http://localhost:8791 pnpm --filter @review/rev start
+```
+
+The live server (`api.zuxi.me`) still runs the pre-Phase-C image until it is redeployed, so
+`/grades` only exists on a local server built from `main`.
+
+## Layout
+
+```
+src/
+  app/            routes only: each file renders one screen from src/screens
+  screens/<name>/ the body of each screen and its private components
+  components/     the shared kit ported from Figma (import from '@/components')
+  theme/tokens.ts Fern & Amber tokens: colors (light + dark), space, radius, type ramp, shadows
+  hooks/          useTheme()
+  lib/            session + pairing, pack loading, request hook, fetch shims
+```
+
+Rules:
+
+- Colors come from `useTheme().colors` or a token name (`color="textMuted"`), never a hex.
+  Text goes through `<Text variant=… color=…>`; icons through `<Icon name=…>` (Phosphor, one
+  import each in `components/icon.tsx`).
+- Pack HTML (prompts, explanations, Learn sections; prerendered KaTeX and Shiki) goes through
+  `<Html html=…>`, a DOM component: a webview on iOS, plain DOM on web. Use one per block of
+  content, not one per paragraph.
+- Data: `useClient()` gives the typed `@review/api` client for the paired server; `lib/packs.ts`
+  loads pack files; `useRequest()` wraps one async call. Grade math comes only from
+  `@review/grades`.
+- No upload or add-content flow on mobile.
+
+## Routes
+
+| Route | File | Screen (Figma frame) |
+| --- | --- | --- |
+| `/pair` | `app/pair.tsx` | `screens/pair` (no frame) |
+| `/` | `app/index.tsx` | `screens/home` (01 · Home, 9:2) |
+| `/course/[code]?section=` | `app/course/[code]/index.tsx` | `screens/learn` (02 · Learn, 10:98) |
+| `/course/[code]/practice?deck=&item=` | `app/course/[code]/practice.tsx` | `screens/practice` (03 · Practice question, 11:147) |
+| `/course/[code]/long-answers` | `app/course/[code]/long-answers.tsx` | `screens/long-answers` (05 · Long answers, 12:354) |
+| `/tutor?course=&section=&item=&q=` | `app/tutor.tsx` (form sheet) | `screens/tutor` (04 · AI tutor, 12:212) |
+| `/grades` | `app/grades/index.tsx` | `screens/grades` (06 · At a glance, 14:319) |
+| `/grades/[id]` | `app/grades/[id].tsx` | `screens/course-grade` (07 · Course detail, 15:409) |
+
+Every route but `/pair` sits behind `Stack.Protected` in `app/_layout.tsx` and needs a paired
+device. The session (server URL, device key, optional Cloudflare Access service token) is one
+JSON value in expo-secure-store (Keychain) on iOS and in localStorage on web.
+
+## Parallel work: who owns what
+
+Phase D is built by three streams at once. Each owns its folders and edits nothing else.
+
+| Stream | Owns | Routes it may add |
+| --- | --- | --- |
+| A · Home, Learn, Long answers | `screens/home`, `screens/learn`, `screens/long-answers`, `app/index.tsx`, `app/course/[code]/index.tsx`, `app/course/[code]/long-answers.tsx` | `app/course/[code]/search.tsx` |
+| B · Practice and AI tutor | `screens/practice`, `screens/tutor`, `app/course/[code]/practice.tsx`, `app/tutor.tsx`, new `lib/progress.ts` and `lib/rounds.ts` | `app/course/[code]/exam/…`, `app/course/[code]/cards.tsx` |
+| C · Grades | `screens/grades`, `screens/course-grade`, `app/grades/*`, new `lib/grades-store.ts` | `app/grades/import.tsx` |
+
+Shared, frozen during the streams (change only through the lead thread):
+`components/*`, `theme/*`, `hooks/*`, `lib/session*.ts(x)`, `lib/packs.ts`, `lib/use-request.ts`,
+`lib/fetch*.ts`, `lib/secure-storage*.ts`, `app/_layout.tsx`, `app/course/[code]/_layout.tsx`,
+`screens/learn/course-mode.tsx` (A and B both render it), `app.json`, `package.json`.
+
+- A component only one stream needs goes in that stream's `screens/<name>/` folder. If two
+  streams need it, the second one asks the lead to promote it into `components/`.
+- A new dependency changes `package.json` and `pnpm-lock.yaml`, which every stream shares. Add
+  it in its own small commit; on a lockfile conflict, take `main`'s lockfile and rerun
+  `pnpm install`.
