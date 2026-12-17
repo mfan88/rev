@@ -69,6 +69,18 @@ it('revalidates a pack file by ETag', async () => {
   await expect(api.pack('DEMO101/agent/rubrics.json')).rejects.toMatchObject({ status: 404 })
 })
 
+it('reads the sync manifest and gets a 304 when nothing changed', async () => {
+  const { api, dir } = setup()
+  mkdirSync(join(dir, 'packs', 'DEMO101', 'agent'), { recursive: true })
+  writeFileSync(join(dir, 'packs', 'index.json'), '{"courses":[]}')
+  writeFileSync(join(dir, 'packs', 'DEMO101', 'agent', 'rubrics.json'), '{}')
+  const first = await api.manifest()
+  if (first.notModified) throw new Error('expected a manifest')
+  expect(Object.keys(first.manifest.files)).toEqual(['index.json'])
+  expect(first.etag).toBe(`"${first.manifest.version}"`)
+  expect(await api.manifest(first.etag)).toEqual({ notModified: true })
+})
+
 it('parses SSE split across chunks', () => {
   const parse = sseParser()
   expect(parse('event: delta\ndata: {"te')).toEqual([])

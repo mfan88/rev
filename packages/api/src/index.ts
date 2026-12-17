@@ -101,6 +101,12 @@ export type PackFile =
   | { notModified: true; etag: string }
   | { notModified: false; etag: string | null; body: Response }
 
+/** Every downloadable pack key with its SHA-256; `version` changes when any file does. */
+export type SyncManifest = { version: string; files: Record<string, string> }
+export type ManifestResult =
+  | { notModified: true }
+  | { notModified: false; etag: string; manifest: SyncManifest }
+
 const path = (s: string) => encodeURIComponent(s)
 
 /** Incremental SSE parser: feed text chunks, get complete events. */
@@ -174,6 +180,21 @@ export function createClient(opts: ClientOptions) {
       const res = await send(route, { headers: etag ? { 'if-none-match': etag } : {}, signal })
       if (res.status === 304) return { notModified: true, etag: etag ?? '' }
       return { notModified: false, etag: res.headers.get('etag'), body: res }
+    },
+
+    /** The sync manifest. Pass the last result's ETag to get `notModified` when nothing changed. */
+    async manifest(etag?: string, signal?: AbortSignal): Promise<ManifestResult> {
+      const res = await send('/sync/manifest', {
+        headers: etag ? { 'if-none-match': etag } : {},
+        signal,
+      })
+      if (res.status === 304) return { notModified: true }
+      const manifest = (await res.json()) as SyncManifest
+      return {
+        notModified: false,
+        etag: res.headers.get('etag') ?? `"${manifest.version}"`,
+        manifest,
+      }
     },
 
     /** Streams a chat reply into `onDelta`; resolves with the session id to continue it. */
