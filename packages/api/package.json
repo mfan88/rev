@@ -1,0 +1,23 @@
+{
+  "name": "@review/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Typed client for the rev server, shared by the iPhone and Mac apps.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "tsc -p .",
+    "test": "vitest run",
+    "build": "tsc -p ."
+  },
+  "dependencies": {
+    "@review/grades": "workspace:*",
+    "@review/schema": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "vitest": "5.1.1"
+  }
+}

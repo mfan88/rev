@@ -49,6 +49,8 @@ Custom stack (no techne preset): Svelte 5 SPA + Hono on Node + valibot schema.
 - `apps/server`: the API on the ZimaBoard (Hono on Node 24, `node:sqlite`, packs on disk, device keys behind Cloudflare Access). Replaces `apps/worker`; see `docs/integrations/server.md`. Deploy: `docker compose up -d --build` in `/mnt/nvme/rev/review-shell`.
 - `apps/agent`: Hono API on the always-on device: `/health /chat /grade /progress /reload`. Spawns `claude -p` (Claude Max, not the API) through a FIFO queue. Exposed via cloudflared at `api.<domain>`, behind Cloudflare Access.
 - `packages/schema`: the pack contract (valibot). The `content/` build imports and validates against it.
+- `packages/grades`: the grade engine and `Course` types from ihatemygrades (final override, semester pages, estimated average), plus `CourseSchema`. Pure TS, no React.
+- `packages/api`: typed `fetch` client for `apps/server`, shared by the iPhone and Mac apps. Its tests run it against the real server app.
 - Progress: local-first IndexedDB event log in the browser, synced to `node:sqlite` on the agent.
 - Content is authored in `content/` (its own CLAUDE.md and agent roster) and published to R2. App sessions do not edit it.
 

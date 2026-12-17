@@ -1,0 +1,22 @@
+{
+  "name": "@review/grades",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Grade engine from ihatemygrades: course types, weights, overrides and semester averages.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "tsc -p .",
+    "test": "vitest run",
+    "build": "tsc -p ."
+  },
+  "dependencies": {
+    "valibot": "1.5.0"
+  },
+  "devDependencies": {
+    "vitest": "5.1.1",
+    "@types/node": "26.6.6"
+  }
+}
