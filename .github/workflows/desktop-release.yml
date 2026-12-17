@@ -56,7 +56,7 @@ jobs:
           owner: mfan88
           repo: rev-releases
           # The tag lives in rev-releases, so point it at that repo's branch, not this commit.
-          commitish: main
+          releaseCommitish: main
           tagName: rev-mac-v__VERSION__
           releaseName: rev __VERSION__
           releaseDraft: false
