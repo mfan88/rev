@@ -6,6 +6,7 @@
  */
 import 'katex/dist/katex.min.css'
 import type { DOMProps } from 'expo/dom'
+import { useEffect, useRef } from 'react'
 import type { Colors } from '@/theme/tokens'
 
 type Props = {
@@ -21,10 +22,29 @@ type Props = {
 }
 
 export default function HtmlDom({ html, colors: c, size, weight = 'regular', onLink }: Props) {
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = root.current
+    if (!el) return
+    let width = -1
+    const fit = () => {
+      if (el.clientWidth === width) return
+      width = el.clientWidth
+      el.querySelectorAll('pre').forEach(fitPre)
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [html])
   const css = `
     :root { color-scheme: light dark; }
     html, body { margin: 0; padding: 0; background: transparent; }
+    /* Expo's DOM page makes #root a flex row, and a flex item will not shrink below its widest
+       line. A long code line then widens the page, iOS grows the viewport to fit it, and the
+       webview reports that width back, so the whole reader ran off the right edge. */
     .rev-html {
+      width: 100%; min-width: 0; box-sizing: border-box;
       color: ${c.textPrimary};
       font: 17px/26px Geist_400Regular, Geist, -apple-system, system-ui, sans-serif;
       overflow-wrap: anywhere;
@@ -43,7 +63,7 @@ export default function HtmlDom({ html, colors: c, size, weight = 'regular', onL
     }
     .rev-html pre {
       background: ${c.codeBg}; color: ${c.codeText}; border-radius: 12px;
-      padding: 12px 16px; overflow-x: auto; margin: 0 0 12px;
+      padding: 12px 16px; overflow-x: auto; margin: 0 0 12px; max-width: 100%; box-sizing: border-box;
     }
     .rev-html pre code { background: transparent; padding: 0; color: inherit; }
     .rev-html pre .shiki, .rev-html pre span { background: transparent !important; }
@@ -61,6 +81,7 @@ export default function HtmlDom({ html, colors: c, size, weight = 'regular', onL
     <>
       <style>{css}</style>
       <div
+        ref={root}
         className={['rev-html', size, weight].join(' ')}
         onClick={(e) => {
           const a = (e.target as HTMLElement).closest('a')
@@ -73,4 +94,27 @@ export default function HtmlDom({ html, colors: c, size, weight = 'regular', onL
       />
     </>
   )
+}
+
+/** Smallest font a code or ASCII diagram block shrinks to; past it, the block scrolls sideways. */
+const MIN_PRE_PX = 7
+
+/** Shrinks a code block's font until its longest line fits the width, so diagrams stay whole. */
+function fitPre(pre: HTMLPreElement) {
+  const code = pre.querySelector('code')
+  const els = code ? [pre, code] : [pre]
+  for (const e of els)
+    for (const k of ['font-size', 'line-height', 'padding']) e.style.removeProperty(k)
+  if (pre.scrollWidth <= pre.clientWidth + 1) return
+  pre.style.padding = '12px 10px'
+  for (let i = 0; i < 4 && pre.scrollWidth > pre.clientWidth + 1; i++) {
+    const px = Number.parseFloat(getComputedStyle(code ?? pre).fontSize)
+    const ratio = (pre.clientWidth - 20) / (pre.scrollWidth - 20)
+    const next = Math.max(MIN_PRE_PX, Math.floor(px * ratio * 10) / 10)
+    if (next >= px) break
+    for (const e of els) {
+      e.style.fontSize = `${next}px`
+      e.style.lineHeight = `${Math.round(next * 1.5)}px`
+    }
+  }
 }

@@ -24,7 +24,9 @@ export function Html({ html, size = 'lg', weight = 'regular', onLink }: Props) {
       size={size}
       weight={weight}
       onLink={onLink ? async (href) => onLink(href) : undefined}
-      dom={{ matchContents: true, scrollEnabled: false }}
+      // matchContents sizes the webview to its page in both directions; the width must come from
+      // the layout instead, or a page that once measured wide stays wide and is clipped.
+      dom={{ matchContents: true, scrollEnabled: false, containerStyle: { width: '100%' } }}
     />
   )
 }
