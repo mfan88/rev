@@ -26,6 +26,7 @@ import {
 import { useClient } from '@/lib/session-context'
 import { useRequest } from '@/lib/use-request'
 import { CourseMode } from '@/screens/learn/course-mode'
+import { useOpenTutor } from '@/screens/tutor/open'
 import { space } from '@/theme/tokens'
 import { courseTitle, type DeckInfo, loadDeckInfo } from './decks'
 import {
@@ -125,6 +126,7 @@ function Round({
   start?: string
   wide: boolean
 }) {
+  const openTutor = useOpenTutor()
   const client = useClient()
   const ids = useMemo(() => info.items.map((i) => i.id), [info.items])
   const byId = useMemo(() => new Map(info.items.map((i) => [i.id, i])), [info.items])
@@ -212,13 +214,10 @@ function Round({
             title={snippet(byId.get(h.id)?.prompt ?? h.id, 60)}
             detail={`Missed ${h.misses}×`}
             onPress={() =>
-              router.push({
-                pathname: '/tutor',
-                params: {
-                  course: code,
-                  item: h.id,
-                  about: snippet(byId.get(h.id)?.prompt ?? h.id, 40),
-                },
+              openTutor({
+                course: code,
+                item: h.id,
+                about: snippet(byId.get(h.id)?.prompt ?? h.id, 40),
               })
             }
           />
@@ -292,6 +291,7 @@ function Asking({
   flagged: boolean
   onFlag: () => void
 }) {
+  const openTutor = useOpenTutor()
   const client = useClient()
   const [answer, setAnswer] = useState<Answer | undefined>(item ? emptyAnswer(item) : undefined)
   const [result, setResult] = useState<Marked>()
@@ -369,13 +369,10 @@ function Asking({
         }
 
   const tutor = () =>
-    router.push({
-      pathname: '/tutor',
-      params: {
-        course: code,
-        item: item.id,
-        about: `${about}${place.title ? ` · ${place.title}` : ''}`,
-      },
+    openTutor({
+      course: code,
+      item: item.id,
+      about: `${about}${place.title ? ` · ${place.title}` : ''}`,
     })
 
   if (wide)

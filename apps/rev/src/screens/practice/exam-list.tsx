@@ -13,6 +13,7 @@ import { loadBank, loadExam, loadManifest } from '@/lib/packs'
 import { useClient } from '@/lib/session-context'
 import { useRequest } from '@/lib/use-request'
 import { CourseMode } from '@/screens/learn/course-mode'
+import { useOpenTutor } from '@/screens/tutor/open'
 import { space } from '@/theme/tokens'
 import { courseTitle } from './decks'
 import { examStore } from './exam-store'
@@ -59,6 +60,7 @@ const statusText = (s: AttemptStatus) =>
 const round1 = (n: number) => Math.round(n * 10) / 10
 
 export function ExamList({ code }: { code: string }) {
+  const openTutor = useOpenTutor()
   const client = useClient()
   const data = useRequest(() => loadAll(client, code), [client, code])
   // Bumped when the screen comes back into view, so attempt states are re-read.
@@ -93,10 +95,7 @@ export function ExamList({ code }: { code: string }) {
       overlay={
         <>
           <View />
-          <FloatingButton
-            label="Ask the tutor"
-            onPress={() => router.push({ pathname: '/tutor', params: { course: code } })}
-          />
+          <FloatingButton label="Ask the tutor" onPress={() => openTutor({ course: code })} />
         </>
       }
     >

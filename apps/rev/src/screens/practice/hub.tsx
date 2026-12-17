@@ -14,6 +14,7 @@ import { pickDue, progress } from '@/lib/progress'
 import { useClient } from '@/lib/session-context'
 import { useRequest } from '@/lib/use-request'
 import { CourseMode } from '@/screens/learn/course-mode'
+import { useOpenTutor } from '@/screens/tutor/open'
 import { space } from '@/theme/tokens'
 import { courseTitle, sectionDeck } from './decks'
 import { DeskHeader, DeskPage } from './desktop'
@@ -43,6 +44,7 @@ async function loadHub(client: Client, code: string) {
 }
 
 export function PracticeHub({ code }: { code: string }) {
+  const openTutor = useOpenTutor()
   const client = useClient()
   const hub = useRequest(() => loadHub(client, code), [client, code])
   const [due, setDue] = useState<number>()
@@ -94,10 +96,7 @@ export function PracticeHub({ code }: { code: string }) {
         overlay={
           <>
             <View />
-            <FloatingButton
-              label="Ask the tutor"
-              onPress={() => router.push({ pathname: '/tutor', params: { course: code } })}
-            />
+            <FloatingButton label="Ask the tutor" onPress={() => openTutor({ course: code })} />
           </>
         }
       >

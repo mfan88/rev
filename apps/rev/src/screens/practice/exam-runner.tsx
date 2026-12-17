@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { Button, FloatingButton, Html, NavHeader, Screen, StatCard, Text } from '@/components'
 import { useTheme } from '@/hooks/use-theme'
+import { useOpenTutor } from '@/screens/tutor/open'
 import { radius, space } from '@/theme/tokens'
 import { examStore, type SyncStorage } from './exam-store'
 import { type Answer, fromStored, mark, toStored } from './lib/answers'
@@ -309,6 +310,7 @@ function Results({
   dispatch: Dispatch
   onRetake: () => void
 }) {
+  const openTutor = useOpenTutor()
   const { colors } = useTheme()
   const items = useMemo(() => examItems(exam), [exam])
   const score = scoreExam(exam, s)
@@ -351,10 +353,7 @@ function Results({
             <FloatingButton
               label="Ask the tutor"
               onPress={() =>
-                router.push({
-                  pathname: '/tutor',
-                  params: { course: code, item: item.id, about: `Question ${open + 1}` },
-                })
+                openTutor({ course: code, item: item.id, about: `Question ${open + 1}` })
               }
             />
           </>

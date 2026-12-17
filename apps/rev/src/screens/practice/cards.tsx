@@ -15,6 +15,7 @@ import { REQUEUE_GAP } from '@/lib/rounds'
 import { useClient } from '@/lib/session-context'
 import { useRequest } from '@/lib/use-request'
 import { CourseMode } from '@/screens/learn/course-mode'
+import { useOpenTutor } from '@/screens/tutor/open'
 import { radius, space, type Tone, tones } from '@/theme/tokens'
 import { courseTitle } from './decks'
 import { type Answer, emptyAnswer, isReady, type Marked, mark } from './lib/answers'
@@ -176,6 +177,7 @@ function CardView({
   time: string
   onRate: (g: Grade) => void
 }) {
+  const openTutor = useOpenTutor()
   const { colors } = useTheme()
   const [answer, setAnswer] = useState<Answer>(() => emptyAnswer(item))
   const [result, setResult] = useState<Marked>()
@@ -242,13 +244,10 @@ function CardView({
           <FloatingButton
             label="Ask the tutor"
             onPress={() =>
-              router.push({
-                pathname: '/tutor',
-                params: {
-                  course: code,
-                  item: item.id,
-                  about: `This card${place.title ? ` · ${place.title}` : ''}`,
-                },
+              openTutor({
+                course: code,
+                item: item.id,
+                about: `This card${place.title ? ` · ${place.title}` : ''}`,
               })
             }
           />

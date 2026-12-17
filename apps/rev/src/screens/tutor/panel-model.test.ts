@@ -102,3 +102,13 @@ describe('nextSteps', () => {
     expect(nextSteps(undefined, undefined).map((x) => x.id)).toEqual(['explain'])
   })
 })
+
+describe('contextFor', () => {
+  it('uses the focus only on its own course', async () => {
+    const { contextFor } = await import('./focus')
+    const f = { course: 'SE3309', item: 'bcnf-1', about: 'Question 4' }
+    expect(contextFor('SE3309', f)).toEqual({ course: 'SE3309', item: 'bcnf-1' })
+    expect(contextFor('SE3352', f)).toEqual({ course: 'SE3352' })
+    expect(contextFor('SE3309', undefined)).toEqual({ course: 'SE3309' })
+  })
+})

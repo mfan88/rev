@@ -22,7 +22,8 @@ import { readJson, writeJson } from '@/lib/storage'
 import { useRequest } from '@/lib/use-request'
 import { spacedCode } from '@/screens/home/courses'
 import { radius, space } from '@/theme/tokens'
-import { type Context, panelConversation as chat, type Msg, tutorPrompt } from './conversation'
+import { panelConversation as chat, type Msg, tutorPrompt } from './conversation'
+import { contextFor, panelFocus } from './focus'
 import { renderMarkdown } from './markdown'
 import { PanelComposer } from './panel-composer'
 import { type Activity, activity, ago, type NextStep, nextSteps, panelCourse } from './panel-model'
@@ -74,10 +75,20 @@ export function AssistantPanelBody() {
     })
   }
 
-  const ctx = useMemo<Context | undefined>(
-    () => (course ? { course: course.code } : undefined),
-    [course?.code],
+  const focus = useSyncExternalStore(panelFocus.subscribe, panelFocus.get, panelFocus.get)
+  const ctx = useMemo(
+    () => (course ? contextFor(course.code, focus) : undefined),
+    [course?.code, focus],
   )
+  const focused = focus && course?.code === focus.course ? focus : undefined
+
+  // A question another screen asked through `useOpenTutor`: ask it once.
+  useEffect(() => {
+    if (!focused?.q || !ctx) return
+    const q = focused.q
+    panelFocus.set({ ...focused, q: undefined })
+    void chat.send(client.chat, ctx, q, tutorMode ? tutorPrompt : undefined)
+  }, [focused, ctx, client, tutorMode])
   const send = (text: string) => {
     if (!ctx) return
     void chat.send(client.chat, ctx, text, tutorMode ? tutorPrompt : undefined)
@@ -125,6 +136,9 @@ export function AssistantPanelBody() {
         <View style={styles.spacer} />
         {!state.busy && <NextSteps steps={steps} onPress={onStep} />}
       </ScrollView>
+      {focused?.about && (
+        <FocusPill about={focused.about} onClear={() => panelFocus.set(undefined)} />
+      )}
       <PanelComposer
         value={draft}
         onChange={setDraft}
@@ -142,6 +156,29 @@ export function AssistantPanelBody() {
         onAttach={() => router.navigate('/add-material' as Href)}
         focusRef={focusRef}
       />
+    </View>
+  )
+}
+
+function FocusPill({ about, onClear }: { about: string; onClear: () => void }) {
+  const { colors } = useTheme()
+  return (
+    <View
+      style={[styles.focus, { backgroundColor: colors.brandSubtle }]}
+      accessibilityLabel={`Asking about ${about}`}
+    >
+      <Icon name="target" size={14} color="brandOnSubtle" />
+      <Text variant="labelSm" color="brandOnSubtle" numberOfLines={1} style={styles.flex}>
+        {about}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Stop asking about this"
+        onPress={onClear}
+        hitSlop={8}
+      >
+        <Icon name="x" size={14} color="brandOnSubtle" />
+      </Pressable>
     </View>
   )
 }
@@ -380,6 +417,15 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, gap: space[16], paddingTop: space[16] },
   spacer: { flexGrow: 1 },
   activity: { gap: space[4] },
+  focus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
+    marginBottom: -space[8],
+    paddingHorizontal: space[12],
+    paddingVertical: 6,
+    borderRadius: radius.md,
+  },
   activityRow: {
     flexDirection: 'row',
     alignItems: 'center',
