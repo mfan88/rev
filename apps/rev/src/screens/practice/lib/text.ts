@@ -3,6 +3,7 @@
  * text), plus labels for the practice title row.
  */
 import type { DocSection, Item, Manifest } from '@review/schema'
+import { texToText } from './tex'
 
 const ENTITIES: Record<string, string> = {
   amp: '&',
@@ -35,15 +36,18 @@ export function decodeEntities(s: string): string {
 }
 
 /**
- * Text of an HTML fragment. Prerendered KaTeX becomes its TeX source (the MathML and HTML
- * copies would otherwise print the formula twice); `<br>` and block ends become spaces.
+ * Text of an HTML fragment. Prerendered KaTeX becomes readable text from its TeX source (the MathML
+ * and HTML copies would otherwise print the formula twice); `<br>` and block ends become spaces.
+ * Diagrams (`<img>`/`<picture>`) leave nothing but their alt text.
  */
 export function htmlToText(html: string): string {
   const noMath = html.replace(
     /<span class="katex(?:-display)?">[\s\S]*?<annotation encoding="application\/x-tex">([\s\S]*?)<\/annotation>[\s\S]*?<\/span><\/span><\/span>(?:<\/span>)?/g,
-    (_m, tex: string) => ` ${tex.trim()} `,
+    (_m, tex: string) => ` ${texToText(decodeEntities(tex.trim()))} `,
   )
   const text = noMath
+    .replace(/<img\b[^>]*\balt="([^"]*)"[^>]*>/gi, ' [$1] ')
+    .replace(/<style[\s\S]*?<\/style>|<svg[\s\S]*?<\/svg>/gi, ' ')
     .replace(/<br\s*\/?>/gi, ' ')
     .replace(/<\/(p|div|li|h\d|tr)>/gi, ' ')
     .replace(/<[^>]*>/g, '')

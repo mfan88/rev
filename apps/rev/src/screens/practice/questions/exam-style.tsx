@@ -213,6 +213,7 @@ function Part({
               key={`o-${oi}`}
               letter={LETTERS[oi] ?? '?'}
               answer={htmlToText(o)}
+              html={o}
               disabled={off}
               state={
                 checked

@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native'
 import { useTheme } from '@/hooks/use-theme'
 import { type Colors, radius, space } from '@/theme/tokens'
+import { MathText } from './html/math-text'
 import { Icon } from './icon'
 import { Text } from './text'
 
@@ -8,7 +9,10 @@ export type OptionState = 'default' | 'selected' | 'correct' | 'wrong'
 
 type Props = {
   letter: string
+  /** Plain text of the answer (also its accessibility label). */
   answer: string
+  /** The answer's pack HTML; shown instead of `answer` when it holds math. */
+  html?: string
   state?: OptionState
   onPress?: () => void
   disabled?: boolean
@@ -22,7 +26,7 @@ const look: Record<OptionState, { bg: keyof Colors; border: keyof Colors; tile: 
 }
 
 /** Quiz/Option: one multiple-choice answer in Default, Selected, Correct or Wrong state. */
-export function QuizOption({ letter, answer, state = 'default', onPress, disabled }: Props) {
+export function QuizOption({ letter, answer, html, state = 'default', onPress, disabled }: Props) {
   const { colors } = useTheme()
   const l = look[state]
   return (
@@ -46,7 +50,11 @@ export function QuizOption({ letter, answer, state = 'default', onPress, disable
           {letter}
         </Text>
       </View>
-      <Text style={styles.answer}>{answer}</Text>
+      {html ? (
+        <MathText html={html} style={styles.answer} />
+      ) : (
+        <Text style={styles.answer}>{answer}</Text>
+      )}
       {state === 'correct' && <Icon name="check" size={20} color="successDefault" />}
       {state === 'wrong' && <Icon name="x" size={20} color="dangerDefault" />}
     </Pressable>
