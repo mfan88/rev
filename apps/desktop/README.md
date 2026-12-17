@@ -30,8 +30,9 @@ copied into the Keychain on first read, then removed from localStorage.
 
 ## Updates
 
-Release builds check for an update at launch and install it in the background; it takes effect on
-the next launch. Debug builds never check. The `desktop-release` workflow (tag `rev-mac-v*`) builds
+Release builds check for an update once, at launch, and never poll after that. When one is found it
+downloads in the background, then a prompt offers **Install and relaunch** (installs it and restarts
+rev right away) or **Later** (nothing is installed; the next launch asks again). Debug builds never check. The `desktop-release` workflow (tag `rev-mac-v*`) builds
 and signs the app with `tauri-action`, and publishes the DMG, the updater archive and `latest.json`
 as a release of this repo (`mfan88/rev`, public) with the built-in `GITHUB_TOKEN`. The updater reads
 `https://github.com/mfan88/rev/releases/latest/download/latest.json`. Only Mac builds may be released here, since the updater
