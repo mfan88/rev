@@ -58,6 +58,11 @@ npx eas-cli build -p ios --profile production
 npx eas-cli submit -p ios --profile production  # uploads to App Store Connect / TestFlight
 ```
 
+Over-the-air updates (EAS Update) are on for the `preview` profile only: builds on that profile
+listen on the `preview` channel, with `runtimeVersion` following the app version. After a preview
+build is installed, `npx eas-cli update --channel preview` ships JS and asset changes without a
+new build. A change to native code or app.json plugins, or a version bump, still needs a new build.
+
 The bundle id is `me.zuxi.rev`. Before the first App Store upload, decide on the export compliance
 answer (`ios.config.usesNonExemptEncryption` in app.json). The app only uses HTTPS.
 
