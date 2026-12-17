@@ -6,7 +6,6 @@
 import { router } from 'expo-router'
 import { type ComponentRef, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { Keyboard, ScrollView, StyleSheet, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   Button,
   ChatComposer,
@@ -49,8 +48,7 @@ export function Tutor({ course, section, item, about, q }: Props) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const asked = useRef(false)
   // The composer rides on top of the iOS keyboard while it is open and drops back when it closes.
-  const root = useRef<ComponentRef<typeof View>>(null)
-  const keyboard = useKeyboardInset(root, useSafeAreaInsets().bottom)
+  const keyboard = useKeyboardInset()
 
   // The list gets shorter when the keyboard opens: keep the latest message in view.
   useEffect(() => {
@@ -78,9 +76,10 @@ export function Tutor({ course, section, item, about, q }: Props) {
   const subtitle = about ? `About ${about.charAt(0).toLowerCase()}${about.slice(1)}` : course
 
   return (
-    <View ref={root} style={[styles.flex, { paddingBottom: keyboard }]}>
+    <View style={[styles.flex, { paddingBottom: keyboard }]}>
       <Screen
-        edges={['bottom']}
+        // The keyboard covers the home-indicator strip, so drop that inset while it is open.
+        edges={keyboard ? [] : ['bottom']}
         scroll={false}
         header={
           <>

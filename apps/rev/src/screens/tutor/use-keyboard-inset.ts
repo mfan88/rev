@@ -1,21 +1,20 @@
 /**
- * `useKeyboardInset(root, safeBottom)`: how far the iOS keyboard reaches over `root`, so the
- * tutor sheet can pad its bottom and keep the composer just above the keyboard.
+ * `useKeyboardInset()`: how much bottom padding keeps the tutor sheet's composer just above
+ * the iOS keyboard. 0 while the keyboard is closed.
  *
- * `KeyboardAvoidingView` gets this wrong inside a form sheet: it compares the keyboard's screen
- * position with its own frame in sheet coordinates, so it under-pads by the sheet's offset from
- * the top of the screen and the keyboard covers the field. Measuring `root` in window coordinates
- * when the keyboard moves gives the real overlap at any detent.
+ * Neither `KeyboardAvoidingView` nor measuring the sheet works inside a react-native-screens form
+ * sheet: both read the sheet's frame in sheet coordinates (its top is 0, not its place on screen),
+ * so they under-pad and the keyboard covers the field. A form sheet on iPhone is always docked to
+ * the bottom of the screen, so the keyboard covers exactly the strip from its top edge to the
+ * bottom of the screen; that comes straight from the keyboard event, with no measuring.
  *
- * The result already takes off `safeBottom` (the home-indicator inset the screen pads with),
- * since the keyboard covers that strip too. iOS only; Android resizes the window itself.
+ * The value is the whole covered strip, home indicator included, so the screen should drop its
+ * bottom safe-area inset while it is non-zero. iOS only; Android resizes the window itself.
  */
-import { type ComponentRef, type RefObject, useEffect, useRef, useState } from 'react'
-import { Keyboard, type KeyboardEvent, Platform, type View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { Dimensions, Keyboard, type KeyboardEvent, Platform } from 'react-native'
 
-type Root = RefObject<ComponentRef<typeof View> | null>
-
-export function useKeyboardInset(root: Root, safeBottom: number): number {
+export function useKeyboardInset(): number {
   const [inset, setInset] = useState(0)
   const last = useRef(0)
 
@@ -27,24 +26,24 @@ export function useKeyboardInset(root: Root, safeBottom: number): number {
       Keyboard.scheduleLayoutAnimation(e)
       setInset(next)
     }
-    const place = (e: KeyboardEvent, open: boolean) => {
-      const node = root.current
-      if (!open || !node) return apply(e, 0)
-      node.measureInWindow((_x, y, _w, h) =>
-        apply(e, Math.max(0, Math.round(y + h - e.endCoordinates.screenY - safeBottom))),
-      )
+    const show = (e: KeyboardEvent) => {
+      const screen = Dimensions.get('screen').height
+      // Distance from the keyboard's top edge to the bottom of the screen. A keyboard moving
+      // off screen (screenY at or past the bottom) gives 0.
+      const covered = Math.max(0, screen - e.endCoordinates.screenY)
+      apply(e, Math.round(covered))
     }
-    // `root` keeps its full height (the inset is padding inside it), so measuring again after
-    // the keyboard settles also catches a sheet that grew to a taller detent meanwhile.
     const subs = [
-      Keyboard.addListener('keyboardWillChangeFrame', (e) => place(e, true)),
-      Keyboard.addListener('keyboardDidShow', (e) => place(e, true)),
-      Keyboard.addListener('keyboardWillHide', (e) => place(e, false)),
+      Keyboard.addListener('keyboardWillShow', show),
+      Keyboard.addListener('keyboardWillChangeFrame', show),
+      Keyboard.addListener('keyboardDidShow', show),
+      Keyboard.addListener('keyboardWillHide', (e) => apply(e, 0)),
+      Keyboard.addListener('keyboardDidHide', (e) => apply(e, 0)),
     ]
     return () => {
       for (const s of subs) s.remove()
     }
-  }, [root, safeBottom])
+  }, [])
 
   return inset
 }
