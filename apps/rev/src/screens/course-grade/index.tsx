@@ -27,6 +27,7 @@ import {
   Screen,
   Text,
 } from '@/components'
+import { useLayout } from '@/hooks/use-layout'
 import { useTheme } from '@/hooks/use-theme'
 import { radius, space, tones } from '@/theme/tokens'
 import { needCard } from '../grades/model'
@@ -38,6 +39,8 @@ export function CourseGrade({ id }: { id: string }) {
   const grades = useGrades()
   const course = grades.getCourse(id)
   const [menu, setMenu] = useState(false)
+  // Desktop: a readable column in the middle of the main area instead of a full-width stretch.
+  const column = useLayout().wide ? styles.column : undefined
   if (!course)
     return (
       <Screen header={<NavHeader title="Course" />}>
@@ -52,6 +55,7 @@ export function CourseGrade({ id }: { id: string }) {
     )
   return (
     <Screen
+      contentStyle={column}
       header={
         <NavHeader
           title={course.code}
@@ -433,4 +437,5 @@ const styles = StyleSheet.create({
   spacerSm: { height: 6 },
   menu: { borderWidth: 1, borderRadius: radius.lg },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: space[16] },
+  column: { width: '100%', maxWidth: 760, alignSelf: 'center' },
 })

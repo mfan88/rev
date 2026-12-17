@@ -8,9 +8,11 @@ import { router } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { GradeCourseRow, NavHeader, Screen, SegmentedControl, StatCard, Text } from '@/components'
+import { useLayout } from '@/hooks/use-layout'
 import { useTheme } from '@/hooks/use-theme'
 import { radius, space } from '@/theme/tokens'
 import { BarChart } from './bar-chart'
+import { GradesDesktop } from './desktop'
 import { type ChartMode, chartBars, flagFor, glanceStats, trackStatus } from './model'
 import { useGrades } from './store'
 
@@ -28,7 +30,12 @@ function defaultPage(pages: { semester: string; courses: Course[] }[]): string {
   return (open[0] ?? pages[pages.length - 1])?.semester ?? ALL
 }
 
+/** The Grades route: the desktop page on a wide window, else the iPhone layout below. */
 export function Grades() {
+  return useLayout().wide ? <GradesDesktop /> : <GradesMobile />
+}
+
+function GradesMobile() {
   const { colors } = useTheme()
   const grades = useGrades()
   const { courses } = grades
