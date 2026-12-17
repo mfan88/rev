@@ -15,7 +15,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import { AppState } from 'react-native'
 import {
   ackOp,
   courseList,
@@ -28,6 +27,7 @@ import {
   STORAGE_KEY,
   seedIfEmpty,
 } from '@/lib/grades-store'
+import { onReconnect } from '@/lib/reconnect'
 import { useClient } from '@/lib/session-context'
 import { readJson, writeJson } from '@/lib/storage'
 
@@ -119,10 +119,9 @@ export function GradesProvider({ children }: { children: ReactNode }) {
     }
   }, [sync])
 
-  // Back in the app: sync. Edits waiting: retry on a timer.
+  // Back in the app or back online: sync. Edits waiting: retry on a timer.
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && sync())
-    return () => sub.remove()
+    return onReconnect(() => void sync())
   }, [sync])
   const pending = state?.queue.length ?? 0
   useEffect(() => {

@@ -18,6 +18,7 @@ import {
 import { loadIndex, loadManifest } from '@/lib/packs'
 import { progress } from '@/lib/progress'
 import { useClient } from '@/lib/session-context'
+import { firstSyncLine, useContentStatus } from '@/lib/use-content-status'
 import { useRequest } from '@/lib/use-request'
 import { JobsBanner } from '@/screens/jobs/banner'
 import { space } from '@/theme/tokens'
@@ -95,13 +96,16 @@ function useMastery(courses: HomeCourse[], now: Date) {
 export function Home() {
   const client = useClient()
   const { pins, toggle } = usePins()
+  const content = useContentStatus()
+  const saving = firstSyncLine(content)
   const data = useRequest(async () => {
     const index = await loadIndex(client)
     const manifests = await Promise.all(
       index.courses.map((c) => loadManifest(client, c.code).catch(() => undefined)),
     )
     return index.courses.map((c, i) => ({ ...c, term: manifests[i]?.term, manifest: manifests[i] }))
-  }, [client])
+    // A completed sync may have brought new courses: read again.
+  }, [client, content.synced])
   const now = useMemo(() => new Date(), [])
   const mastery = useMastery(data.data ?? [], now)
   const courses = data.data ?? []
@@ -154,6 +158,11 @@ export function Home() {
         <Text variant="h1">Keep going, {OWNER}</Text>
       </View>
       <JobsBanner />
+      {saving && (
+        <Text variant="bodySm" color="textMuted" style={styles.pad}>
+          {saving}
+        </Text>
+      )}
       {data.loading && !data.data && <ActivityIndicator style={styles.pad} />}
       {data.error && (
         <Text color="dangerDefault" style={styles.pad}>

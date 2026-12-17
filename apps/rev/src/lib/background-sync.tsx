@@ -1,37 +1,51 @@
 /**
- * Keeps a paired device in step without any screen asking: review progress is pushed and pulled
- * when the app starts and whenever it comes back to the foreground (the queue itself lives in
- * `progress.ts`), and on iOS every course is saved for offline use once per launch.
+ * Keeps a paired device in step without any screen asking. On launch (right after pairing too)
+ * and on every reconnect (`reconnect.ts`) it syncs the offline copy of the course packs and review
+ * progress (the progress queue lives in `progress.ts`; grades sync in `GradesProvider` on the same
+ * signal). While the last sync failed it retries on a backoff, 30 s doubling to 5 min.
  */
 import type { Client } from '@review/api'
 import { useEffect } from 'react'
-import { AppState, Platform } from 'react-native'
-import { loadIndex, saveCourseOffline } from './packs'
+import { nextRetry } from './background-sync-retry'
+import { syncContent } from './packs'
 import { progress } from './progress'
-
-let savedThisLaunch = false
-
-/** Downloads every course, one at a time. Web skips it: localStorage is too small for packs. */
-async function saveAllOffline(client: Client) {
-  if (savedThisLaunch || Platform.OS === 'web') return
-  savedThisLaunch = true
-  try {
-    const index = await loadIndex(client)
-    for (const c of index.courses) await saveCourseOffline(client, c.code).catch(() => undefined)
-  } catch {
-    savedThisLaunch = false
-  }
-}
+import { notifyReconnect, onReconnect, watchReconnect } from './reconnect'
 
 export function BackgroundSync({ client }: { client: Client }) {
   useEffect(() => {
-    const run = () => {
+    watchReconnect()
+    let retry: number | null = null
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let live = true
+
+    const run = async () => {
+      clearTimeout(timer)
       void progress.sync(client)
-      void saveAllOffline(client)
+      const ok = await syncContent(client).then(
+        (r) => r.failed === 0,
+        () => false,
+      )
+      if (!live) return
+      if (ok) {
+        // Back after a failure: let the other stores catch up too.
+        if (retry !== null) {
+          retry = null
+          notifyReconnect()
+        }
+        return
+      }
+      retry = nextRetry(retry)
+      timer = setTimeout(run, retry)
     }
-    run()
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && run())
-    return () => sub.remove()
+
+    void run()
+    // A reconnect skips any backoff wait.
+    const off = onReconnect(() => void run())
+    return () => {
+      live = false
+      clearTimeout(timer)
+      off()
+    }
   }, [client])
   return null
 }

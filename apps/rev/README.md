@@ -30,12 +30,15 @@ The live server (`api.zuxi.me`) still runs the pre-Phase-C image until it is red
 
 ## Offline
 
-Every pack file the app reads is saved on the device with its ETag (`src/lib/pack-cache.ts`).
-A saved copy is shown at once and rechecked in the background when it is over 6 hours old, so
-a course opened once keeps working without a connection. On iOS, `src/lib/background-sync.tsx`
-also downloads every course once per launch. Web skips that step, because localStorage is too
-small. The same component pushes and pulls review progress when the app starts and each time it
-returns to the foreground. The queue of reviews made offline is the one in `src/lib/progress.ts`.
+A paired device keeps a full copy of every course pack (`src/lib/content-mirror.ts`): AsyncStorage
+on iOS (`mirror-store.ts`), IndexedDB on the Mac (`mirror-store.web.ts`). Right after pairing it
+downloads everything (Home shows "Saving courses for offline · n of m"). After that,
+`src/lib/background-sync.tsx` syncs on launch and on every reconnect (`src/lib/reconnect.ts`:
+foreground, the browser's `online` event, or a sync that succeeds after failing). A sync reads
+`GET /sync/manifest`, fetches only files whose SHA-256 changed and deletes files the server no
+longer has; while one fails it retries after 30 s, doubling to 5 min. Screens always read the
+device copy. The same component pushes and pulls review progress, and the grades store syncs on
+the same reconnect signal. The queue of reviews made offline is the one in `src/lib/progress.ts`.
 The same store keeps per-course, per-day tallies of answers, right answers and an estimate of
 time studied (`src/lib/study-stats.ts`), which feed the desktop course overview's Accuracy and
 Time studied cards. Time studied counts the gaps between answers inside a sitting, since nothing
