@@ -116,7 +116,8 @@ Rules:
 | `/` | `app/index.tsx` | `screens/home` (01 · Home, 9:2) |
 | `/search` | `app/search.tsx` | `screens/search` (search across every course, from Home) |
 | `/course/[code]?section=` | `app/course/[code]/index.tsx` | `screens/learn` (02 · Learn, 10:98) |
-| `/course/[code]/practice?deck=&item=` | `app/course/[code]/practice.tsx` | `screens/practice` (03 · Practice question, 11:147) |
+| `/course/[code]/practice?deck=&item=` | `app/course/[code]/practice.tsx` | `screens/practice` (03 · Practice question, 11:147); no params is the Practice hub, `deck=unit:<section>` is one unit's questions |
+| `/course/[code]/cards?unit=` | `app/course/[code]/cards.tsx` | `screens/practice/cards` (flashcards: 20 due per sitting; with `unit`, every card in that unit, self-paced) |
 | `/course/[code]/long-answers` | `app/course/[code]/long-answers.tsx` | `screens/long-answers` (05 · Long answers, 12:354) |
 | `/tutor?course=&section=&item=&q=` | `app/tutor.tsx` (form sheet) | `screens/tutor` (04 · AI tutor, 12:212) |
 | `/grades` | `app/grades/index.tsx` | `screens/grades` (06 · At a glance, 14:319) |
