@@ -23,7 +23,7 @@ jobs:
       # pnpm version comes from package.json "packageManager".
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      # Biome + tsc, plus `node tools/build.mjs --check` for every course in content/.
+      # Biome + tsc.
       - run: pnpm check
       - run: pnpm test
       - run: pnpm build

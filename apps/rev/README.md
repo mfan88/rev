@@ -20,13 +20,12 @@ Run from the repo root (on the ZimaBoard, inside `node:24-slim` as uid 1000; the
 ```sh
 # a scratch server with a copy of the packs, never the live data dir
 mkdir -p /tmp/revdata && cp -r /mnt/nvme/rev/data/packs /tmp/revdata/
+# in a rev-backend checkout:
 DATA_DIR=/tmp/revdata ALLOWED_ORIGIN=http://localhost:8081 PORT=8791 node apps/server/src/index.ts
 DATA_DIR=/tmp/revdata node apps/server/src/cli.ts pair      # prints a pairing code
 EXPO_PUBLIC_API_URL=http://localhost:8791 pnpm --filter @review/rev start
 ```
 
-The live server (`api.zuxi.me`) still runs the pre-Phase-C image until it is redeployed, so
-`/grades` only exists on a local server built from `main`.
 
 ## Offline
 

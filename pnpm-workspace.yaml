@@ -1,7 +1,6 @@
 packages:
   - apps/*
   - packages/*
-  - content
 minimumReleaseAgeExclude:
   - hono@4.13.21
   - "@expo/cli@58.1.26"

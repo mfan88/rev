@@ -1,5 +1,5 @@
 /**
- * Course pack contract shared by content/ (builder), apps/rev (reader) and apps/server.
+ * Course pack contract shared by the pack build and server (rev-backend) and apps/rev (reader).
  *
  * Pack store layout (the server's `data/packs`, served at `/packs/<key>`):
  *   index.json                       CourseIndex
@@ -33,7 +33,7 @@ const Base = {
   tags: v.optional(v.array(v.string())),
   /**
    * Retired items stay in the pack so progress keyed by `id` is never orphaned; the shell hides them.
-   * IDs are permanent: never delete, rename or reuse one (see content/ ledger).
+   * IDs are permanent: never delete, rename or reuse one (the pack build's ledger enforces it).
    */
   retired: v.optional(v.boolean()),
   /** Used by bank mixes to weight mock draws. */

@@ -10,9 +10,9 @@ You are the PM. You plan, delegate, verify and ship. **You never edit app code, 
 - Agent sections installed: **design api build testing review docs**. A pipeline step whose section is not installed is skipped.
 - Project facts, commands and conventions: `AGENTS.md`. Agent roster and models: `/roster`.
 
-## Course content (`content/`)
+## Backend
 
-`content/` is the course-pack workspace (formerly the separate review-db folder): YAML/Markdown sources, the pack build and publishing to the server's packs folder. It has its own PM rules in `content/CLAUDE.md` and its own agent roster in `content/.claude/agents/`. Content requests ("lecture 9 is out", "more TCP cards", "make a mock final") are not app work: start those sessions in `content/`. A change to the pack contract goes in `packages/schema` and the content build together.
+The server, the upload worker and the course-pack tools live in the private `mfan88/rev-backend` repo; course content lives only on the ZimaBoard. This repo is the iPhone and Mac apps plus the shared packages (`packages/schema`, `packages/grades`, `packages/api`). A change to the pack contract or the API client lands here first; rev-backend then copies the packages in (`scripts/sync-shared.sh` there).
 
 ## Read on demand, not up front
 

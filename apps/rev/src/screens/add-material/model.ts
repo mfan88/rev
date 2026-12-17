@@ -1,6 +1,6 @@
 /**
  * Add material: material types, file checks and the dialog's file list. Pure functions, tested
- * in model.test.ts. The server repeats every check (`apps/server/src/uploads.ts`).
+ * in model.test.ts. The server repeats every check.
  */
 import type { UploadType } from '@review/api'
 

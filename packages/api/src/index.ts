@@ -1,5 +1,5 @@
 /**
- * Typed client for the rev server (`apps/server`), shared by the iPhone and Mac apps.
+ * Typed client for the rev server (in rev-backend), shared by the iPhone and Mac apps.
  * It runs anywhere `fetch` does: React Native, the Expo web build in Tauri, and Node.
  *
  * Every route but `/health` and `/devices/pair` needs the device key from pairing. Requests
