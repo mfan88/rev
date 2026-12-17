@@ -16,6 +16,7 @@ import {
   SuggestionChip,
   Text,
 } from '@/components'
+import { useKeyboardInset } from '@/hooks/use-keyboard-inset'
 import { useLayout } from '@/hooks/use-layout'
 import { useTheme } from '@/hooks/use-theme'
 import { lookOf, spacedCode } from '@/screens/home/courses'
@@ -45,6 +46,8 @@ export function Learn(props: { code: string; section?: string }) {
 function PhoneLearn({ code, section }: { code: string; section?: string }) {
   const { colors } = useTheme()
   const [picking, setPicking] = useState(false)
+  // The composer rides on top of the iOS keyboard while it is open and drops back when it closes.
+  const keyboard = useKeyboardInset()
   const last = useLastSection(code)
   const {
     manifest,
@@ -72,95 +75,99 @@ function PhoneLearn({ code, section }: { code: string; section?: string }) {
   const look = lookOf({ code, title: m?.title ?? code })
 
   return (
-    <Screen
-      header={
-        <>
-          <NavHeader
-            title={`${spacedCode(code)} · ${look.short}`}
-            right={
-              <IconButton icon="list-checks" label="Sections" onPress={() => setPicking(true)} />
-            }
-          />
-          <CourseMode code={code} mode="learn" />
-        </>
-      }
-      footer={<ChatComposer placeholder="Ask about this section" onSend={ask} />}
-      contentStyle={styles.content}
-    >
-      {manifest.error && <Text color="dangerDefault">{manifest.error.message}</Text>}
-      {page && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Choose a section"
-          onPress={() => setPicking(true)}
-          style={[styles.picker, { backgroundColor: colors.bgSubtle }]}
-        >
-          <Text variant="labelMd" numberOfLines={1} style={styles.flex}>
-            {page.title}
-          </Text>
-          <Text variant="labelSm" color="textMuted">
-            {idx >= 0 ? `${idx + 1} of ${flat.length}` : `${flat.length} sections`}
-          </Text>
-          <Icon name="caret-right" size={16} color="textMuted" />
-        </Pressable>
-      )}
-      {page && (
-        <View style={styles.meta}>
-          {parent && parent.id !== page.id && <Badge label={parent.title} tone="brand" />}
-          {!!meta?.length && (
-            <Text variant="labelSm" color="textMuted">
-              {meta.join(' · ')}
+    <View style={[styles.flex, { paddingBottom: keyboard }]}>
+      <Screen
+        // The keyboard covers the home-indicator strip, so drop that inset while it is open.
+        edges={keyboard ? ['top'] : ['top', 'bottom']}
+        header={
+          <>
+            <NavHeader
+              title={`${spacedCode(code)} · ${look.short}`}
+              right={
+                <IconButton icon="list-checks" label="Sections" onPress={() => setPicking(true)} />
+              }
+            />
+            <CourseMode code={code} mode="learn" />
+          </>
+        }
+        footer={<ChatComposer placeholder="Ask about this section" onSend={ask} />}
+        contentStyle={styles.content}
+      >
+        {manifest.error && <Text color="dangerDefault">{manifest.error.message}</Text>}
+        {page && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Choose a section"
+            onPress={() => setPicking(true)}
+            style={[styles.picker, { backgroundColor: colors.bgSubtle }]}
+          >
+            <Text variant="labelMd" numberOfLines={1} style={styles.flex}>
+              {page.title}
             </Text>
-          )}
-          {!!counts?.longAnswers && (
-            <Pressable accessibilityRole="link" onPress={openLongAnswers}>
-              <Text variant="labelSm" color="textLink">
-                See them
+            <Text variant="labelSm" color="textMuted">
+              {idx >= 0 ? `${idx + 1} of ${flat.length}` : `${flat.length} sections`}
+            </Text>
+            <Icon name="caret-right" size={16} color="textMuted" />
+          </Pressable>
+        )}
+        {page && (
+          <View style={styles.meta}>
+            {parent && parent.id !== page.id && <Badge label={parent.title} tone="brand" />}
+            {!!meta?.length && (
+              <Text variant="labelSm" color="textMuted">
+                {meta.join(' · ')}
               </Text>
-            </Pressable>
-          )}
-        </View>
-      )}
-      {(doc.loading || manifest.loading || !last.ready) && !doc.data && <ActivityIndicator />}
-      {doc.error && <Text color="dangerDefault">{doc.error.message}</Text>}
-      {doc.data && <Html key={sec} html={doc.data} onLink={onLink} />}
-      {doc.data && (
-        <>
-          <Text variant="labelXs" color="textMuted" style={styles.label}>
-            SUGGESTED ACTIONS
-          </Text>
-          <View style={styles.chips}>
-            {SUGGESTIONS.map((s) => (
-              <SuggestionChip key={s} label={s} onPress={() => ask(s)} />
-            ))}
-          </View>
-          <View style={styles.pager}>
-            {prev ? (
-              <Pager label={prev.title} dir="prev" onPress={() => go(prev.id)} />
-            ) : (
-              <View style={styles.flex} />
             )}
-            {next ? (
-              <Pager label={next.title} dir="next" onPress={() => go(next.id)} />
-            ) : (
-              <View style={styles.flex} />
+            {!!counts?.longAnswers && (
+              <Pressable accessibilityRole="link" onPress={openLongAnswers}>
+                <Text variant="labelSm" color="textLink">
+                  See them
+                </Text>
+              </Pressable>
             )}
           </View>
-        </>
-      )}
-      {m && (
-        <SectionPicker
-          open={picking}
-          sections={m.sections}
-          current={sec}
-          onClose={() => setPicking(false)}
-          onPick={(id) => {
-            setPicking(false)
-            go(id)
-          }}
-        />
-      )}
-    </Screen>
+        )}
+        {(doc.loading || manifest.loading || !last.ready) && !doc.data && <ActivityIndicator />}
+        {doc.error && <Text color="dangerDefault">{doc.error.message}</Text>}
+        {doc.data && <Html key={sec} html={doc.data} onLink={onLink} />}
+        {doc.data && (
+          <>
+            <Text variant="labelXs" color="textMuted" style={styles.label}>
+              SUGGESTED ACTIONS
+            </Text>
+            <View style={styles.chips}>
+              {SUGGESTIONS.map((s) => (
+                <SuggestionChip key={s} label={s} onPress={() => ask(s)} />
+              ))}
+            </View>
+            <View style={styles.pager}>
+              {prev ? (
+                <Pager label={prev.title} dir="prev" onPress={() => go(prev.id)} />
+              ) : (
+                <View style={styles.flex} />
+              )}
+              {next ? (
+                <Pager label={next.title} dir="next" onPress={() => go(next.id)} />
+              ) : (
+                <View style={styles.flex} />
+              )}
+            </View>
+          </>
+        )}
+        {m && (
+          <SectionPicker
+            open={picking}
+            sections={m.sections}
+            current={sec}
+            onClose={() => setPicking(false)}
+            onPick={(id) => {
+              setPicking(false)
+              go(id)
+            }}
+          />
+        )}
+      </Screen>
+    </View>
   )
 }
 

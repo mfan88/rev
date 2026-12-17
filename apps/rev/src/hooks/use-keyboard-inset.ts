@@ -1,6 +1,9 @@
 /**
- * `useKeyboardInset()`: how much bottom padding keeps the tutor sheet's composer just above
- * the iOS keyboard. 0 while the keyboard is closed.
+ * `useKeyboardInset()`: how much bottom padding keeps a screen's pinned composer (the tutor
+ * sheet's, Learn's) just above the iOS keyboard. 0 while the keyboard is closed.
+ *
+ * Use it on a screen whose bottom is the bottom of the device screen: pad the screen's root by
+ * the value and drop the `Screen`'s bottom safe-area edge while it is non-zero.
  *
  * Neither `KeyboardAvoidingView` nor measuring the sheet works inside a react-native-screens form
  * sheet: both read the sheet's frame in sheet coordinates (its top is 0, not its place on screen),

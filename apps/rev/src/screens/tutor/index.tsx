@@ -16,13 +16,13 @@ import {
   SuggestionChip,
   Text,
 } from '@/components'
+import { useKeyboardInset } from '@/hooks/use-keyboard-inset'
 import { useTheme } from '@/hooks/use-theme'
 import { useClient } from '@/lib/session-context'
 import { radius, space } from '@/theme/tokens'
 import { type Context, conversation, type Msg, suggestions } from './conversation'
 import { renderMarkdown } from './markdown'
 import { ensureTextDecoderStream } from './text-decoder-stream'
-import { useKeyboardInset } from './use-keyboard-inset'
 
 ensureTextDecoderStream()
 
