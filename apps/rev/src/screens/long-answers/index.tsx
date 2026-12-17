@@ -2,12 +2,14 @@
  * 05 · Course · Long answers (Figma 12:354): the written questions with model answers, from the
  * pack's exams (diagram items with a `solution`). Predicted ones come first with an accent badge.
  * The model answer stays hidden until asked for, so the card can be used for self-testing.
+ * On a wide window the Review Web layout (desktop.tsx) renders instead.
  */
 import type { Exam } from '@review/schema'
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { Badge, Button, FloatingButton, Html, NavHeader, Screen, Text } from '@/components'
+import { useLayout } from '@/hooks/use-layout'
 import { useTheme } from '@/hooks/use-theme'
 import { loadExam, loadManifest } from '@/lib/packs'
 import { useClient } from '@/lib/session-context'
@@ -15,6 +17,7 @@ import { useRequest } from '@/lib/use-request'
 import { lookOf, spacedCode } from '@/screens/home/courses'
 import { radius, shadow, space } from '@/theme/tokens'
 import { collectLongAnswers, type LongAnswer } from './collect'
+import { DesktopLongAnswers } from './desktop'
 
 export function LongAnswers({ code }: { code: string }) {
   const client = useClient()
@@ -28,6 +31,19 @@ export function LongAnswers({ code }: { code: string }) {
   const answers = data.data?.answers ?? []
   const predicted = answers.some((a) => a.predicted)
   const look = lookOf({ code, title: data.data?.title ?? code })
+  const { wide } = useLayout()
+
+  if (wide)
+    return (
+      <DesktopLongAnswers
+        code={code}
+        title={`${spacedCode(code)} · ${look.short}`}
+        answers={answers}
+        loading={data.loading}
+        error={data.error}
+        ready={!!data.data}
+      />
+    )
 
   return (
     <Screen
