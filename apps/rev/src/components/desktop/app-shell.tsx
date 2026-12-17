@@ -10,13 +10,12 @@ import { TopBar } from './top-bar'
 
 function Frame({ children, shown, full }: { children: ReactNode; shown: boolean; full: boolean }) {
   const { colors } = useTheme()
-  const { assistantOpen } = useShell()
+  const { assistantOpen, sidebarOpen } = useShell()
   return (
     <View style={[styles.fill, shown && { backgroundColor: colors.bgCanvas }]}>
       {shown && <TopBar />}
       <View style={[styles.fill, shown && styles.row]}>
-        {shown && full && assistantOpen && <AssistantPanel />}
-        {shown && <Sidebar />}
+        {shown && sidebarOpen && <Sidebar />}
         <View
           style={[
             styles.fill,
@@ -26,14 +25,15 @@ function Frame({ children, shown, full }: { children: ReactNode; shown: boolean;
         >
           {children}
         </View>
+        {shown && full && assistantOpen && <AssistantPanel />}
       </View>
     </View>
   )
 }
 
 /**
- * Wraps every route. On a wide window (paired, not on /welcome) it adds the top bar, assistant
- * panel and sidebar. The wrapper structure is identical otherwise, so the Stack never remounts.
+ * Wraps every route. On a wide window (paired, not on /welcome) it adds the top bar, the sidebar
+ * (left) and the assistant panel (right); the top bar's buttons collapse either one. The wrapper structure is identical otherwise, so the Stack never remounts.
  */
 export function AppShell({ children, enabled }: { children: ReactNode; enabled: boolean }) {
   const { wide, full } = useLayout()
