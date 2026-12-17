@@ -87,8 +87,10 @@ src/
 
 ## Desktop (Mac app)
 
-On web at 1024 px or wider every paired route renders inside `components/desktop/AppShell` (top bar,
-sidebar, and the assistant panel from 1280 px). `useLayout()` returns `wide` and `full`, which are
+On web at 1024 px or wider every paired route renders inside `components/desktop/AppShell`: the top
+bar, the navigation sidebar on the left, and from 1280 px the assistant panel on the right. The top
+bar's sidebar button (left) and sparkle button (right) collapse either side; both states are kept in
+local storage (`desktop.sidebarOpen`, `desktop.assistantOpen`), so they survive a relaunch. `useLayout()` returns `wide` and `full`, which are
 always false on iPhone. A screen that wants a desktop version branches on `useLayout().wide` inside
 its own folder. The Mac app is `apps/desktop` (see its README); in Tauri the session lives in the
 macOS Keychain.
