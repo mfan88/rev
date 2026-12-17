@@ -28,6 +28,39 @@ EXPO_PUBLIC_API_URL=http://localhost:8791 pnpm --filter @review/rev start
 The live server (`api.zuxi.me`) still runs the pre-Phase-C image until it is redeployed, so
 `/grades` only exists on a local server built from `main`.
 
+## Offline
+
+Every pack file the app reads is saved on the device with its ETag (`src/lib/pack-cache.ts`).
+A saved copy is shown at once and rechecked in the background when it is over 6 hours old, so
+a course opened once keeps working without a connection. On iOS, `src/lib/background-sync.tsx`
+also downloads every course once per launch. Web skips that step, because localStorage is too
+small. The same component pushes and pulls review progress when the app starts and each time it
+returns to the foreground. The queue of reviews made offline is the one in `src/lib/progress.ts`.
+Grades keep their own queue in `screens/grades/store.tsx`.
+
+## iPhone build (EAS)
+
+`eas.json` has three profiles, all pointing at `https://api.zuxi.me`:
+
+- `preview` is an internal (ad hoc) build that installs on registered iPhones.
+- `simulator` is a build for the iOS Simulator.
+- `production` is for TestFlight and the App Store. Its build number goes up by itself and is
+  stored on EAS (`appVersionSource: remote`).
+
+Steps that need Marcus's accounts, run from `apps/rev`:
+
+```sh
+npx eas-cli login                       # Expo account
+npx eas-cli init                        # creates the EAS project, writes extra.eas.projectId to app.json
+npx eas-cli device:create               # register the iPhone (preview builds only)
+npx eas-cli build -p ios --profile preview      # signs in to the Apple Developer account, makes certs
+npx eas-cli build -p ios --profile production
+npx eas-cli submit -p ios --profile production  # uploads to App Store Connect / TestFlight
+```
+
+The bundle id is `me.zuxi.rev`. Before the first App Store upload, decide on the export compliance
+answer (`ios.config.usesNonExemptEncryption` in app.json). The app only uses HTTPS.
+
 ## Layout
 
 ```

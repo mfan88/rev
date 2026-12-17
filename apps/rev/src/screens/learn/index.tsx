@@ -27,7 +27,7 @@ import { radius, space } from '@/theme/tokens'
 import { CourseMode } from './course-mode'
 import { parseDocLink } from './links'
 import { SectionPicker } from './section-picker'
-import { countsFor, leaves, parentOf } from './sections'
+import { countsFor, findSection, leaves, parentOf } from './sections'
 import { useLastSection } from './use-last-section'
 
 const SUGGESTIONS = [
@@ -47,7 +47,7 @@ export function Learn({ code, section }: { code: string; section?: string }) {
   const sec =
     section ?? (last.ready ? (flat.find((s) => s.id === last.id) ?? flat[0])?.id : undefined)
   const idx = flat.findIndex((s) => s.id === sec)
-  const page = flat[idx]
+  const page = flat[idx] ?? (m && sec ? findSection(m.sections, sec) : undefined)
   const prev = idx > 0 ? flat[idx - 1] : undefined
   const next = idx >= 0 ? flat[idx + 1] : undefined
   const parent = m && sec ? parentOf(m.sections, sec) : undefined
@@ -125,7 +125,7 @@ export function Learn({ code, section }: { code: string; section?: string }) {
             {page.title}
           </Text>
           <Text variant="labelSm" color="textMuted">
-            {idx + 1} of {flat.length}
+            {idx >= 0 ? `${idx + 1} of ${flat.length}` : `${flat.length} sections`}
           </Text>
           <Icon name="caret-right" size={16} color="textMuted" />
         </Pressable>

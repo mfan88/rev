@@ -28,3 +28,13 @@ export function countsFor(id: string, practice: Item[], exams: Exam[]) {
     .filter((i) => !i.retired && i.type === 'diagram' && i.solution && refOf(i) === id).length
   return { questions, longAnswers }
 }
+
+/** Any section in the tree by id, parents included. */
+export function findSection(list: DocSection[], id: string): DocSection | undefined {
+  for (const s of list) {
+    if (s.id === id) return s
+    const hit = s.children && findSection(s.children, id)
+    if (hit) return hit
+  }
+  return undefined
+}

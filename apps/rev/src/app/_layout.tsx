@@ -12,6 +12,7 @@ import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
 import { useTheme } from '@/hooks/use-theme'
+import { BackgroundSync } from '@/lib/background-sync'
 import { SessionProvider, useSession } from '@/lib/session-context'
 
 SplashScreen.preventAutoHideAsync()
@@ -46,6 +47,7 @@ function Routes() {
   return (
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
+      {session.status === 'paired' && <BackgroundSync client={session.client} />}
       <Stack
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bgCanvas } }}
       >
