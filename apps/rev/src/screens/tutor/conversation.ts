@@ -11,6 +11,10 @@ export type Msg = {
   text: string
   /** Assistant only: still streaming, finished, or failed (then `text` is the error). */
   status: 'streaming' | 'done' | 'error'
+  /** When the message was created (ms since epoch). */
+  at: number
+  /** User only: what was sent to the server when it differs from `text` (Tutor mode). */
+  prompt?: string
 }
 
 export type Context = { course: string; section?: string; item?: string }
@@ -36,8 +40,9 @@ export function errorText(e: unknown): string {
   return m ? `The tutor couldn't answer: ${m}.` : "The tutor couldn't answer."
 }
 
-export function createConversation(opts: { flushMs?: number } = {}) {
+export function createConversation(opts: { flushMs?: number; now?: () => number } = {}) {
   const flushMs = opts.flushMs ?? FLUSH_MS
+  const now = opts.now ?? Date.now
   let state: State = { messages: [], busy: false, key: '' }
   let sessionId: string | undefined
   let nextId = 1
@@ -126,19 +131,29 @@ export function createConversation(opts: { flushMs?: number } = {}) {
       set({ messages: [], busy: false, key })
     },
 
-    send(chat: Chat, ctx: Context, text: string): Promise<void> {
+    /** `prompt` turns the visible text into what the server gets (e.g. a Tutor mode prefix). */
+    send(chat: Chat, ctx: Context, text: string, prompt?: (text: string) => string): Promise<void> {
       const t = text.trim()
       if (!t || state.busy) return Promise.resolve()
+      const ask = prompt ? prompt(t) : t
+      const at = now()
       set({
         ...state,
         busy: true,
         messages: [
           ...state.messages,
-          { id: nextId++, role: 'user', text: t, status: 'done' },
-          { id: nextId++, role: 'assistant', text: '', status: 'streaming' },
+          {
+            id: nextId++,
+            role: 'user',
+            text: t,
+            status: 'done',
+            at,
+            ...(ask !== t ? { prompt: ask } : {}),
+          },
+          { id: nextId++, role: 'assistant', text: '', status: 'streaming', at },
         ],
       })
-      return run(chat, ctx, t)
+      return run(chat, ctx, ask)
     },
 
     /** Re-asks the last question after a failed reply. */
@@ -152,10 +167,35 @@ export function createConversation(opts: { flushMs?: number } = {}) {
         busy: true,
         messages: [
           ...msgs.slice(0, -1),
-          { id: nextId++, role: 'assistant', text: '', status: 'streaming' },
+          { id: nextId++, role: 'assistant', text: '', status: 'streaming', at: now() },
         ],
       })
-      return run(chat, ctx, ask.text)
+      return run(chat, ctx, ask.prompt ?? ask.text)
+    },
+
+    /** Re-asks the question behind the last finished reply, replacing that reply. */
+    regenerate(chat: Chat, ctx: Context): Promise<void> {
+      const msgs = state.messages
+      const last = msgs[msgs.length - 1]
+      const ask = msgs[msgs.length - 2]
+      if (state.busy || last?.role !== 'assistant' || ask?.role !== 'user') return Promise.resolve()
+      set({
+        ...state,
+        busy: true,
+        messages: [
+          ...msgs.slice(0, -1),
+          { id: nextId++, role: 'assistant', text: '', status: 'streaming', at: now() },
+        ],
+      })
+      return run(chat, ctx, ask.prompt ?? ask.text)
+    },
+
+    /** Starts a new conversation: stops any reply and forgets the server session. */
+    clear() {
+      abort?.abort()
+      abort = undefined
+      sessionId = undefined
+      set({ messages: [], busy: false, key: state.key })
     },
 
     /** Stops a reply in flight (the sheet closed). Keeps what streamed so far. */
@@ -175,6 +215,17 @@ export type Conversation = ReturnType<typeof createConversation>
 
 /** One conversation for the app, as on the web. */
 export const conversation = createConversation()
+
+/**
+ * The desktop assistant panel's conversation. Separate from the iPhone sheet's so opening the
+ * sheet for a question does not wipe the panel. It follows the course on screen without starting
+ * over: the server labels each turn with its course.
+ */
+export const panelConversation = createConversation()
+
+/** Tutor mode: guide with hints and questions instead of handing over the answer. */
+export const tutorPrompt = (text: string) =>
+  `[Tutor mode: guide me step by step with hints and short questions, and only give the full answer if I ask for it.]\n\n${text}`
 
 /** Follow-up prompts for the chips. */
 export function suggestions(ctx: Context, hasReply: boolean): string[] {
