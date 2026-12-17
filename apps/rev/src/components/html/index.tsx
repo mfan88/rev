@@ -5,6 +5,8 @@ type Props = {
   /** Pack HTML: a prompt, option, explanation or Learn section. */
   html: string
   size?: 'lg' | 'md'
+  /** Text weight; `semibold` only where the design sets the prompt in semibold. */
+  weight?: 'regular' | 'semibold'
   onLink?: (href: string) => void
 }
 
@@ -13,13 +15,14 @@ type Props = {
  * inside a `Screen`. Each one is a webview on iOS: render a whole doc section or prompt with
  * one `Html`, not one per paragraph.
  */
-export function Html({ html, size = 'lg', onLink }: Props) {
+export function Html({ html, size = 'lg', weight = 'regular', onLink }: Props) {
   const { colors } = useTheme()
   return (
     <HtmlDom
       html={html}
       colors={colors}
       size={size}
+      weight={weight}
       onLink={onLink ? async (href) => onLink(href) : undefined}
       dom={{ matchContents: true, scrollEnabled: false }}
     />

@@ -21,6 +21,7 @@ import { ChartLineUpIcon } from 'phosphor-react-native/src/icons/ChartLineUp'
 import { ChatCircleDotsIcon } from 'phosphor-react-native/src/icons/ChatCircleDots'
 import { CheckIcon } from 'phosphor-react-native/src/icons/Check'
 import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle'
+import { ClockIcon } from 'phosphor-react-native/src/icons/Clock'
 import { ClockCountdownIcon } from 'phosphor-react-native/src/icons/ClockCountdown'
 import { CompassIcon } from 'phosphor-react-native/src/icons/Compass'
 import { CopyIcon } from 'phosphor-react-native/src/icons/Copy'
@@ -73,6 +74,7 @@ const icons = {
   'chat-circle-dots': ChatCircleDotsIcon,
   'check-circle': CheckCircleIcon,
   check: CheckIcon,
+  clock: ClockIcon,
   'clock-countdown': ClockCountdownIcon,
   compass: CompassIcon,
   copy: CopyIcon,

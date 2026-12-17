@@ -9,9 +9,19 @@ import { router } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { Button, Html, NavHeader, Screen, StatCard, Text } from '@/components'
+import { useLayout } from '@/hooks/use-layout'
 import { useTheme } from '@/hooks/use-theme'
 import { useOpenTutor } from '@/screens/tutor/open'
 import { radius, space } from '@/theme/tokens'
+import {
+  DeskActions,
+  DeskButton,
+  DeskCard,
+  DeskHeader,
+  DeskPage,
+  DeskProgress,
+  QuestionCard,
+} from './desktop'
 import { examStore, type SyncStorage } from './exam-store'
 import { type Answer, fromStored, mark, toStored } from './lib/answers'
 import {
@@ -43,6 +53,14 @@ export function ExamRunner({ code, exam }: { code: string; exam: Exam }) {
       live = false
     }
   }, [key])
+  const { wide } = useLayout()
+  if (!storage && wide)
+    return (
+      <DeskPage>
+        <DeskHeader title={exam.title} />
+        <Text color="textMuted">Loading…</Text>
+      </DeskPage>
+    )
   if (!storage)
     return (
       <Screen header={<NavHeader title={exam.title} />}>
@@ -97,7 +115,38 @@ function Run({
 
 function Intro({ exam, onStart }: { exam: Exam; onStart: () => void }) {
   const { colors } = useTheme()
+  const { wide } = useLayout()
   const n = examItems(exam).length
+  const rules =
+    'The timer starts when you press Start and keeps running if you leave the app. Answers are marked when you submit, or when time runs out.'
+  const sectionText = (sec: Exam['sections'][number]) => {
+    const items = sec.items.filter((i) => !i.retired)
+    const marks = items.reduce((m, i) => m + itemMarks(sec, i), 0)
+    return [
+      `${items.length} question${items.length === 1 ? '' : 's'}`,
+      `${marks} mark${marks === 1 ? '' : 's'}`,
+      sec.minutes ? `about ${sec.minutes} min` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
+  if (wide)
+    return (
+      <DeskPage footer={<DeskButton label="Start exam" icon="arrow-right" onPress={onStart} />}>
+        <DeskHeader eyebrow={`${exam.durationMin} min · ${n} questions`} title={exam.title} />
+        <Text color="textSecondary">{rules}</Text>
+        {exam.intro ? <Html html={exam.intro} size="md" /> : null}
+        {exam.sections.map((sec) => (
+          <DeskCard key={sec.title}>
+            <Text variant="bodyMdStrong">{sec.title}</Text>
+            <Text variant="bodySm" color="textSecondary">
+              {sectionText(sec)}
+            </Text>
+            {sec.description ? <Html html={sec.description} size="md" /> : null}
+          </DeskCard>
+        ))}
+      </DeskPage>
+    )
   return (
     <Screen
       header={<NavHeader title={exam.title} />}
@@ -109,36 +158,23 @@ function Intro({ exam, onStart }: { exam: Exam; onStart: () => void }) {
     >
       <View style={styles.body}>
         <TitleRow eyebrow={`${exam.durationMin} MIN · ${n} QUESTIONS`} title={exam.title} />
-        <Text color="textSecondary">
-          The timer starts when you press Start and keeps running if you leave the app. Answers are
-          marked when you submit, or when time runs out.
-        </Text>
+        <Text color="textSecondary">{rules}</Text>
         {exam.intro ? <Html html={exam.intro} size="md" /> : null}
-        {exam.sections.map((sec) => {
-          const items = sec.items.filter((i) => !i.retired)
-          const marks = items.reduce((m, i) => m + itemMarks(sec, i), 0)
-          return (
-            <View
-              key={sec.title}
-              style={[
-                styles.card,
-                { backgroundColor: colors.bgSurface, borderColor: colors.borderDefault },
-              ]}
-            >
-              <Text variant="bodyMdStrong">{sec.title}</Text>
-              <Text variant="bodySm" color="textSecondary">
-                {[
-                  `${items.length} question${items.length === 1 ? '' : 's'}`,
-                  `${marks} mark${marks === 1 ? '' : 's'}`,
-                  sec.minutes ? `about ${sec.minutes} min` : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Text>
-              {sec.description ? <Html html={sec.description} size="md" /> : null}
-            </View>
-          )
-        })}
+        {exam.sections.map((sec) => (
+          <View
+            key={sec.title}
+            style={[
+              styles.card,
+              { backgroundColor: colors.bgSurface, borderColor: colors.borderDefault },
+            ]}
+          >
+            <Text variant="bodyMdStrong">{sec.title}</Text>
+            <Text variant="bodySm" color="textSecondary">
+              {sectionText(sec)}
+            </Text>
+            {sec.description ? <Html html={sec.description} size="md" /> : null}
+          </View>
+        ))}
       </View>
     </Screen>
   )
@@ -189,6 +225,97 @@ function Running({
     dispatch({ type: 'goto', index: i, now: Date.now() })
   }
   const last = s.current === s.ids.length - 1
+  const { wide } = useLayout()
+  const strip = s.ids.map((id, i) => (
+    <Pill
+      key={id}
+      label={`${i + 1}`}
+      icon={s.flagged.includes(id) ? 'flag' : undefined}
+      look={i === s.current ? 'correct' : s.answers[id] !== undefined ? 'on' : 'default'}
+      onPress={() => goto(i)}
+      style={styles.stripPill}
+    />
+  ))
+  const confirmNote = confirm && (
+    <View accessibilityRole="alert" style={styles.stack}>
+      <Text variant="bodyMdStrong">
+        {unanswered
+          ? `Submit with ${unanswered} unanswered question${unanswered === 1 ? '' : 's'}?`
+          : 'Submit your exam?'}
+      </Text>
+      <Text color="textSecondary">You can't change answers after submitting.</Text>
+    </View>
+  )
+  const question = (
+    <Question
+      key={item.id}
+      course={code}
+      item={item}
+      answer={fromStored(item, s.answers[item.id])}
+      onChange={onChange}
+      seed={hashSeed(`${exam.id}:${item.id}`)}
+      multiple={scoring[item.id] === 'grid' ? true : undefined}
+      gradeDiagramNow={false}
+    />
+  )
+  const progressLabel = `${answered} of ${s.ids.length} answered`
+  const progressValue = s.ids.length ? answered / s.ids.length : 0
+
+  if (wide)
+    return (
+      <DeskPage>
+        <DeskHeader
+          eyebrow={sections[s.current]}
+          title={`Question ${s.current + 1} of ${s.ids.length}`}
+          time={clock(left)}
+          urgent={left < 5 * 60_000}
+          flagged={flagged}
+          onFlag={() => dispatch({ type: 'flag', id: item.id })}
+        />
+        <DeskProgress label={progressLabel} value={progressValue} />
+        <View accessibilityLabel="Questions" style={styles.deskStrip}>
+          {strip}
+        </View>
+        {/* No tutor while the clock runs: the exam is marked as your own work. */}
+        <QuestionCard
+          actions={
+            <DeskActions>
+              {confirm ? (
+                <>
+                  <DeskButton
+                    label="Keep going"
+                    kind="secondary"
+                    onPress={() => setConfirm(false)}
+                  />
+                  <DeskButton
+                    label="Submit"
+                    icon="check"
+                    onPress={() => dispatch({ type: 'submit', now: Date.now() })}
+                  />
+                </>
+              ) : (
+                <>
+                  <DeskButton
+                    label="Previous"
+                    kind="secondary"
+                    disabled={s.current === 0}
+                    onPress={() => goto(s.current - 1)}
+                  />
+                  <DeskButton
+                    label={last ? 'Finish' : 'Next'}
+                    icon={last ? 'check' : 'arrow-right'}
+                    onPress={() => (last ? setConfirm(true) : goto(s.current + 1))}
+                  />
+                </>
+              )}
+            </DeskActions>
+          }
+        >
+          {confirmNote}
+          {question}
+        </QuestionCard>
+      </DeskPage>
+    )
 
   return (
     <Screen
@@ -202,16 +329,7 @@ function Running({
             contentContainerStyle={styles.strip}
             accessibilityLabel="Questions"
           >
-            {s.ids.map((id, i) => (
-              <Pill
-                key={id}
-                label={`${i + 1}`}
-                icon={s.flagged.includes(id) ? 'flag' : undefined}
-                look={i === s.current ? 'correct' : s.answers[id] !== undefined ? 'on' : 'default'}
-                onPress={() => goto(i)}
-                style={styles.stripPill}
-              />
-            ))}
+            {strip}
           </ScrollView>
         </>
       }
@@ -258,20 +376,8 @@ function Running({
           time={clock(left)}
           urgent={left < 5 * 60_000}
         />
-        <Progress
-          label={`${answered} of ${s.ids.length} answered`}
-          value={s.ids.length ? answered / s.ids.length : 0}
-        />
-        {confirm && (
-          <View accessibilityRole="alert" style={styles.stack}>
-            <Text variant="bodyMdStrong">
-              {unanswered
-                ? `Submit with ${unanswered} unanswered question${unanswered === 1 ? '' : 's'}?`
-                : 'Submit your exam?'}
-            </Text>
-            <Text color="textSecondary">You can't change answers after submitting.</Text>
-          </View>
-        )}
+        <Progress label={progressLabel} value={progressValue} />
+        {confirmNote}
         <View style={styles.flagRow}>
           <Pill
             label={flagged ? 'Flagged for review' : 'Flag for review'}
@@ -282,16 +388,7 @@ function Running({
             onPress={() => dispatch({ type: 'flag', id: item.id })}
           />
         </View>
-        <Question
-          key={item.id}
-          course={code}
-          item={item}
-          answer={fromStored(item, s.answers[item.id])}
-          onChange={onChange}
-          seed={hashSeed(`${exam.id}:${item.id}`)}
-          multiple={scoring[item.id] === 'grid' ? true : undefined}
-          gradeDiagramNow={false}
-        />
+        {question}
       </View>
     </Screen>
   )
@@ -316,6 +413,7 @@ function Results({
   const score = scoreExam(exam, s)
   const [open, setOpen] = useState<number>()
   const spent = s.submittedAt - s.startedAt
+  const { wide } = useLayout()
 
   if (open !== undefined) {
     const item = items[open] as Item
@@ -327,6 +425,63 @@ function Results({
           ? undefined
           : { correct: graded >= 1, points: graded }
         : { ...mark(item, answer), points: s.points[item.id] ?? 0 }
+    const marks =
+      s.answers[item.id] === undefined
+        ? 'Not answered'
+        : `${Math.round((s.points[item.id] ?? 0) * 100)}% of the marks`
+    const lastOpen = open === items.length - 1
+    const question = (
+      <Question
+        key={item.id}
+        course={code}
+        item={item}
+        answer={answer}
+        onChange={(a) => {
+          // Only diagrams change after submit: the grader's score becomes the item's points.
+          if (a.type === 'diagram' && a.result)
+            dispatch({ type: 'grade', id: item.id, points: a.result.score })
+        }}
+        result={result}
+        locked={item.type !== 'diagram'}
+        seed={hashSeed(`${exam.id}:${item.id}`)}
+      />
+    )
+    if (wide)
+      return (
+        <DeskPage>
+          <DeskHeader
+            eyebrow={sectionOf(exam)[open]}
+            title={`Question ${open + 1} of ${items.length}`}
+          />
+          <DeskProgress label={marks} value={(open + 1) / items.length} />
+          <QuestionCard
+            actions={
+              <DeskActions
+                onTutor={() =>
+                  openTutor({ course: code, item: item.id, about: `Question ${open + 1}` })
+                }
+              >
+                <DeskButton
+                  label="Back to results"
+                  kind="secondary"
+                  onPress={() => setOpen(undefined)}
+                />
+                <DeskButton
+                  label="Previous"
+                  kind="secondary"
+                  disabled={open === 0}
+                  onPress={() => setOpen(open - 1)}
+                />
+                {!lastOpen && (
+                  <DeskButton label="Next" icon="arrow-right" onPress={() => setOpen(open + 1)} />
+                )}
+              </DeskActions>
+            }
+          >
+            {question}
+          </QuestionCard>
+        </DeskPage>
+      )
     return (
       <Screen
         header={
@@ -352,9 +507,9 @@ function Results({
               style={styles.flex}
             />
             <Button
-              label={open === items.length - 1 ? 'Back to results' : 'Next'}
-              icon={open === items.length - 1 ? null : 'arrow-right'}
-              onPress={() => setOpen(open === items.length - 1 ? undefined : open + 1)}
+              label={lastOpen ? 'Back to results' : 'Next'}
+              icon={lastOpen ? null : 'arrow-right'}
+              onPress={() => setOpen(lastOpen ? undefined : open + 1)}
               style={styles.flex}
             />
           </ActionBar>
@@ -366,30 +521,83 @@ function Results({
             title={`Question ${open + 1}`}
           />
           <Text variant="bodySm" color="textSecondary">
-            {s.answers[item.id] === undefined
-              ? 'Not answered'
-              : `${Math.round((s.points[item.id] ?? 0) * 100)}% of the marks`}
+            {marks}
           </Text>
-          <Question
-            key={item.id}
-            course={code}
-            item={item}
-            answer={answer}
-            onChange={(a) => {
-              // Only diagrams change after submit: the grader's score becomes the item's points.
-              if (a.type === 'diagram' && a.result)
-                dispatch({ type: 'grade', id: item.id, points: a.result.score })
-            }}
-            result={result}
-            locked={item.type !== 'diagram'}
-            seed={hashSeed(`${exam.id}:${item.id}`)}
-          />
+          {question}
         </View>
       </Screen>
     )
   }
 
   const diagrams = items.filter((i) => i.type === 'diagram' && s.points[i.id] === undefined)
+  const summary = `${fmt(score.earned)} of ${score.total} marks.${
+    diagrams.length
+      ? ` ${diagrams.length} diagram${diagrams.length === 1 ? '' : 's'} still to grade: open ${diagrams.length === 1 ? 'it' : 'them'} below and add a photo.`
+      : ''
+  }`
+  const stats = (
+    <>
+      <StatCard
+        label="Score"
+        value={`${score.pct}%`}
+        icon="trophy"
+        tone={score.pct >= 50 ? 'success' : 'danger'}
+      />
+      <StatCard label="Time" value={clock(spent)} icon="timer" tone="neutral" />
+    </>
+  )
+  const sectionBody = (sec: (typeof score.sections)[number]) => (
+    <>
+      <View style={styles.row}>
+        <Text variant="bodyMdStrong" style={styles.flex}>
+          {sec.title}
+        </Text>
+        <Text variant="labelMd">{`${fmt(sec.earned)} / ${sec.total}`}</Text>
+      </View>
+      <Text variant="bodySm" color="textMuted">
+        {`${clock(sec.spentMs)} spent`}
+      </Text>
+    </>
+  )
+  const missed = score.missed.length > 0 && (
+    <>
+      <Text variant="labelXs" color="textMuted">
+        TO GO OVER
+      </Text>
+      {score.missed.slice(0, 30).map((m) => (
+        <HubRow
+          key={m.item.id}
+          icon={m.item.type === 'diagram' ? 'pencil-simple' : 'target'}
+          tone={s.answers[m.item.id] === undefined ? 'neutral' : 'warning'}
+          title={`Question ${m.index + 1}`}
+          detail={snippet(m.item.type === 'problem' ? m.item.title : m.item.prompt, 80)}
+          onPress={() => setOpen(m.index)}
+        />
+      ))}
+    </>
+  )
+  if (wide)
+    return (
+      <DeskPage
+        footer={
+          <>
+            <DeskButton label="Retake" kind="secondary" onPress={onRetake} />
+            <DeskButton label="Review answers" icon="arrow-right" onPress={() => setOpen(0)} />
+          </>
+        }
+      >
+        <DeskHeader
+          eyebrow={s.autoSubmitted ? "Time's up" : 'Submitted'}
+          title={`${exam.title} · Your result`}
+        />
+        <View style={styles.deskStats}>{stats}</View>
+        <Text color="textSecondary">{summary}</Text>
+        {score.sections.map((sec) => (
+          <DeskCard key={sec.title}>{sectionBody(sec)}</DeskCard>
+        ))}
+        {missed && <View style={styles.deskList}>{missed}</View>}
+      </DeskPage>
+    )
   return (
     <Screen
       header={<NavHeader title={exam.title} />}
@@ -407,21 +615,8 @@ function Results({
     >
       <View style={styles.body}>
         <TitleRow eyebrow={s.autoSubmitted ? "TIME'S UP" : 'SUBMITTED'} title="Your result" />
-        <View style={styles.stats}>
-          <StatCard
-            label="Score"
-            value={`${score.pct}%`}
-            icon="trophy"
-            tone={score.pct >= 50 ? 'success' : 'danger'}
-          />
-          <StatCard label="Time" value={clock(spent)} icon="timer" tone="neutral" />
-        </View>
-        <Text color="textSecondary">
-          {`${fmt(score.earned)} of ${score.total} marks.`}
-          {diagrams.length
-            ? ` ${diagrams.length} diagram${diagrams.length === 1 ? '' : 's'} still to grade: open ${diagrams.length === 1 ? 'it' : 'them'} below and add a photo.`
-            : ''}
-        </Text>
+        <View style={styles.stats}>{stats}</View>
+        <Text color="textSecondary">{summary}</Text>
         {score.sections.map((sec) => (
           <View
             key={sec.title}
@@ -430,34 +625,10 @@ function Results({
               { backgroundColor: colors.bgSurface, borderColor: colors.borderDefault },
             ]}
           >
-            <View style={styles.row}>
-              <Text variant="bodyMdStrong" style={styles.flex}>
-                {sec.title}
-              </Text>
-              <Text variant="labelMd">{`${fmt(sec.earned)} / ${sec.total}`}</Text>
-            </View>
-            <Text variant="bodySm" color="textMuted">
-              {`${clock(sec.spentMs)} spent`}
-            </Text>
+            {sectionBody(sec)}
           </View>
         ))}
-        {score.missed.length > 0 && (
-          <>
-            <Text variant="labelXs" color="textMuted">
-              TO GO OVER
-            </Text>
-            {score.missed.slice(0, 30).map((m) => (
-              <HubRow
-                key={m.item.id}
-                icon={m.item.type === 'diagram' ? 'pencil-simple' : 'target'}
-                tone={s.answers[m.item.id] === undefined ? 'neutral' : 'warning'}
-                title={`Question ${m.index + 1}`}
-                detail={snippet(m.item.type === 'problem' ? m.item.title : m.item.prompt, 80)}
-                onPress={() => setOpen(m.index)}
-              />
-            ))}
-          </>
-        )}
+        {missed}
       </View>
     </Screen>
   )
@@ -481,4 +652,7 @@ const styles = StyleSheet.create({
   },
   stripPill: { minWidth: 44, justifyContent: 'center' },
   flagRow: { flexDirection: 'row' },
+  deskStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  deskStats: { flexDirection: 'row', gap: space[16] },
+  deskList: { gap: space[12] },
 })

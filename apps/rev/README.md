@@ -36,6 +36,11 @@ a course opened once keeps working without a connection. On iOS, `src/lib/backgr
 also downloads every course once per launch. Web skips that step, because localStorage is too
 small. The same component pushes and pulls review progress when the app starts and each time it
 returns to the foreground. The queue of reviews made offline is the one in `src/lib/progress.ts`.
+The same store keeps per-course, per-day tallies of answers, right answers and an estimate of
+time studied (`src/lib/study-stats.ts`), which feed the desktop course overview's Accuracy and
+Time studied cards. Time studied counts the gaps between answers inside a sitting, since nothing
+records how long a screen is open; a store made before the tallies rebuilds them once from the
+server's whole log.
 Grades keep their own queue in `screens/grades/store.tsx`.
 
 ## iPhone build (EAS)

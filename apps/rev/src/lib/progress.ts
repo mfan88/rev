@@ -6,6 +6,7 @@
  */
 import type { Client } from '@review/api'
 import type { Item, ReviewEvent } from '@review/schema'
+import { addAnswer, buildTallies, type DayTally, type Tallies } from './study-stats'
 
 // ---- storage ----------------------------------------------------------------
 
@@ -173,6 +174,10 @@ type Doc = {
   /** Ids already applied (newest last), so the server echoing our own events is a no-op. */
   seen: string[]
   cards: Record<string, CardState>
+  /** Answers and time studied per course and day (lib/study-stats). */
+  tallies: Tallies
+  /** 1 once `tallies` has been rebuilt from the server's whole log. */
+  tv?: 1
 }
 
 /** Ids kept for dedupe; the pull cursor means only recent ones can come back. */
@@ -185,6 +190,8 @@ const freshDoc = (): Doc => ({
   pending: [],
   seen: [],
   cards: {},
+  tallies: {},
+  tv: 1,
 })
 
 function parseDoc(raw: string | null): Doc | undefined {
@@ -199,6 +206,8 @@ function parseDoc(raw: string | null): Doc | undefined {
       pending: Array.isArray(d.pending) ? d.pending : [],
       seen: Array.isArray(d.seen) ? d.seen : [],
       cards: d.cards && typeof d.cards === 'object' ? d.cards : {},
+      tallies: d.tallies && typeof d.tallies === 'object' ? d.tallies : {},
+      tv: d.tv === 1 ? 1 : undefined,
     }
   } catch {
     return undefined
@@ -246,11 +255,30 @@ export function createProgress(kv: KV, key = 'rev:progress') {
         x.pending = x.pending.filter((e) => !sent.has(e.id))
       })
     }
+    // Stores from before the tallies existed rebuild them once from the whole log.
+    let counted: Set<string> | undefined
+    if (!d.tv) {
+      const all = parsePull(await api.progress(0))
+      if (all) {
+        counted = new Set(all.events.map((e) => e.id))
+        await mutate((x) => {
+          const extra = x.pending.filter((e) => !counted?.has(e.id))
+          x.tallies = buildTallies([...all.events, ...extra])
+          x.tv = 1
+        })
+      }
+    }
     const body = parsePull(await api.progress(d.cursor))
     if (!body) return false
     await mutate((x) => {
       const known = new Set(x.seen)
       const fresh = body.events.filter((e) => !known.has(e.id))
+      const tallied = new Set(counted)
+      for (const e of fresh) {
+        if (tallied.has(e.id)) continue
+        tallied.add(e.id)
+        addAnswer(x.tallies, e)
+      }
       if (fresh.length) {
         const keys = [...new Set(fresh.map((e) => cardKey(e.course, e.item)))]
         const current: CardMap = new Map()
@@ -277,6 +305,7 @@ export function createProgress(kv: KV, key = 'rev:progress') {
         const event: ReviewEvent = { id: randomId(), course, item, grade, at, device: d.device }
         const k = cardKey(course, item)
         d.cards[k] = schedule(d.cards[k], grade, at)
+        addAnswer(d.tallies, event)
         d.pending.push(event)
         d.seen.push(event.id)
         return event
@@ -292,6 +321,12 @@ export function createProgress(kv: KV, key = 'rev:progress') {
       for (const [k, s] of Object.entries(d.cards))
         if (k.startsWith(prefix)) out.set(k.slice(prefix.length), s)
       return out
+    },
+
+    /** Answers and time studied in one course, by local day. */
+    async tallies(course: string): Promise<Record<string, DayTally>> {
+      await chain
+      return { ...(await load()).tallies[course] }
     },
 
     /** Events still waiting for the server. */

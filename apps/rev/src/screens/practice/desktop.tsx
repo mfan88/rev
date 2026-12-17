@@ -32,12 +32,15 @@ export function DeskHeader({
   eyebrow,
   title,
   time,
+  urgent,
   flagged,
   onFlag,
 }: {
   eyebrow?: string
   title: string
   time?: string
+  /** Exam countdown under five minutes: the timer turns red. */
+  urgent?: boolean
   flagged?: boolean
   onFlag?: () => void
 }) {
@@ -57,11 +60,16 @@ export function DeskHeader({
       <View style={styles.headerRight}>
         {time !== undefined && (
           <View
-            accessibilityLabel={`Time on this round ${time}`}
-            style={[styles.timer, { backgroundColor: colors.bgSubtle }]}
+            accessibilityLabel={urgent ? `Time left ${time}` : `Timer ${time}`}
+            style={[
+              styles.timer,
+              { backgroundColor: urgent ? colors.dangerSubtle : colors.bgSubtle },
+            ]}
           >
-            <Icon name="timer" size={16} />
-            <Text variant="codeSm">{time}</Text>
+            <Icon name="timer" size={16} color={urgent ? 'dangerDefault' : 'textPrimary'} />
+            <Text variant="codeSm" color={urgent ? 'dangerDefault' : 'textPrimary'}>
+              {time}
+            </Text>
           </View>
         )}
         {onFlag && (
@@ -121,6 +129,22 @@ export function QuestionCard({ children, actions }: { children: ReactNode; actio
     >
       {children}
       <View style={styles.cardActions}>{actions}</View>
+    </View>
+  )
+}
+
+/** A plain bordered card in the question card's style, for exam sections and results. */
+export function DeskCard({ children }: { children: ReactNode }) {
+  const { colors } = useTheme()
+  return (
+    <View
+      style={[
+        styles.plainCard,
+        { backgroundColor: colors.bgSurface, borderColor: colors.borderDefault },
+        shadow.card(colors),
+      ]}
+    >
+      {children}
     </View>
   )
 }
@@ -222,6 +246,13 @@ const styles = StyleSheet.create({
   card: {
     gap: space[16],
     padding: space[24],
+    borderWidth: 1,
+    borderRadius: radius.xl,
+  },
+  plainCard: {
+    gap: space[8],
+    paddingVertical: space[16],
+    paddingHorizontal: space[20],
     borderWidth: 1,
     borderRadius: radius.xl,
   },

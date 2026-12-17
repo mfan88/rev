@@ -1,14 +1,33 @@
 /** Loading wrappers for the exam routes: a published exam by id, or a mock drawn from a bank. */
 import { StyleSheet, View } from 'react-native'
 import { Button, NavHeader, Screen, Text } from '@/components'
+import { useLayout } from '@/hooks/use-layout'
 import { loadBank, loadExam, loadManifest } from '@/lib/packs'
 import { useClient } from '@/lib/session-context'
 import { useRequest } from '@/lib/use-request'
 import { space } from '@/theme/tokens'
+import { DeskButton, DeskHeader, DeskPage } from './desktop'
 import { ExamRunner } from './exam-runner'
 import { buildMock, flattenSections, parseSeed, topicMap } from './lib/mock'
 
 function Waiting({ error, reload }: { error?: Error; reload: () => void }) {
+  const { wide } = useLayout()
+  if (wide)
+    return (
+      <DeskPage>
+        <DeskHeader title="Exam" />
+        {error ? (
+          <>
+            <Text color="dangerDefault">{`Couldn't open this exam: ${error.message}`}</Text>
+            <View style={styles.deskStart}>
+              <DeskButton label="Try again" kind="secondary" onPress={reload} />
+            </View>
+          </>
+        ) : (
+          <Text color="textMuted">Loading…</Text>
+        )}
+      </DeskPage>
+    )
   return (
     <Screen header={<NavHeader title="Exam" />}>
       <View style={styles.body}>
@@ -66,4 +85,5 @@ export function MockExam({
 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: space[20], paddingTop: space[12], gap: space[12] },
+  deskStart: { flexDirection: 'row' },
 })

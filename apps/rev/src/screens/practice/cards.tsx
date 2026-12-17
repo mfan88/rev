@@ -8,6 +8,7 @@ import { router } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Button, NavHeader, Screen, Text } from '@/components'
+import { useLayout } from '@/hooks/use-layout'
 import { useTheme } from '@/hooks/use-theme'
 import { liveItems, loadDeck, loadManifest } from '@/lib/packs'
 import { type CardMap, type Grade, intervalLabel, pickDue, progress } from '@/lib/progress'
@@ -18,6 +19,14 @@ import { CourseMode } from '@/screens/learn/course-mode'
 import { useOpenTutor } from '@/screens/tutor/open'
 import { radius, space, type Tone, tones } from '@/theme/tokens'
 import { courseTitle } from './decks'
+import {
+  DeskActions,
+  DeskButton,
+  DeskHeader,
+  DeskPage,
+  DeskProgress,
+  QuestionCard,
+} from './desktop'
 import { type Answer, emptyAnswer, isReady, type Marked, mark } from './lib/answers'
 import { hashSeed } from './lib/shuffle'
 import { clock, placeOf } from './lib/text'
@@ -29,6 +38,7 @@ const PER_SITTING = 20
 
 export function Flashcards({ code }: { code: string }) {
   const client = useClient()
+  const { wide } = useLayout()
   const data = useRequest(async () => {
     await progress.sync(client)
     const [manifest, deck, states] = await Promise.all([
@@ -44,6 +54,22 @@ export function Flashcards({ code }: { code: string }) {
       <CourseMode code={code} mode="practice" />
     </>
   )
+  if (!data.data && wide)
+    return (
+      <DeskPage>
+        <DeskHeader eyebrow={courseTitle(code)} title="Flashcards" />
+        {data.error ? (
+          <>
+            <Text color="dangerDefault">{`Couldn't load the cards: ${data.error.message}`}</Text>
+            <View style={styles.deskStart}>
+              <DeskButton label="Try again" kind="secondary" onPress={data.reload} />
+            </View>
+          </>
+        ) : (
+          <Text color="textMuted">Loading cards…</Text>
+        )}
+      </DeskPage>
+    )
   if (!data.data)
     return (
       <Screen header={header()}>
@@ -59,18 +85,20 @@ export function Flashcards({ code }: { code: string }) {
         </View>
       </Screen>
     )
-  return <Sitting code={code} header={header} {...data.data} />
+  return <Sitting code={code} header={header} wide={wide} {...data.data} />
 }
 
 function Sitting({
   code,
   header,
+  wide,
   manifest,
   items,
   states: initial,
 }: {
   code: string
   header: (right?: React.ReactNode) => React.ReactNode
+  wide: boolean
   manifest: Awaited<ReturnType<typeof loadManifest>>
   items: Item[]
   states: CardMap
@@ -105,30 +133,31 @@ function Sitting({
   if (!card) {
     const upcoming = [...states.values()].map((s) => s.due).filter((d) => d > Date.now())
     const next = upcoming.length ? Math.min(...upcoming) : undefined
+    const summary = `${
+      total
+        ? `You reviewed ${done} card${done === 1 ? '' : 's'}.`
+        : 'Every card is scheduled for later.'
+    }${next ? ` The next one is due ${new Date(next).toLocaleString()}.` : ''}`
+    const back = () => router.replace({ pathname: '/course/[code]/practice', params: { code } })
+    if (wide)
+      return (
+        <DeskPage footer={<DeskButton label="Back to practice" kind="secondary" onPress={back} />}>
+          <DeskHeader eyebrow="Flashcards" title={total ? 'Done for now' : 'Nothing due'} />
+          <Text color="textSecondary">{summary}</Text>
+        </DeskPage>
+      )
     return (
       <Screen
         header={header()}
         footer={
           <ActionBar>
-            <Button
-              label="Back to practice"
-              kind="secondary"
-              style={styles.flex}
-              onPress={() =>
-                router.replace({ pathname: '/course/[code]/practice', params: { code } })
-              }
-            />
+            <Button label="Back to practice" kind="secondary" style={styles.flex} onPress={back} />
           </ActionBar>
         }
       >
         <View style={styles.body}>
           <TitleRow eyebrow="FLASHCARDS" title={total ? 'Done for now' : 'Nothing due'} />
-          <Text color="textSecondary">
-            {total
-              ? `You reviewed ${done} card${done === 1 ? '' : 's'}.`
-              : 'Every card is scheduled for later.'}
-            {next ? ` The next one is due ${new Date(next).toLocaleString()}.` : ''}
-          </Text>
+          <Text color="textSecondary">{summary}</Text>
         </View>
       </Screen>
     )
@@ -138,6 +167,7 @@ function Sitting({
       key={`${card.id}:${queue.length}`}
       code={code}
       header={header}
+      wide={wide}
       manifest={manifest}
       item={card}
       state={states}
@@ -159,6 +189,7 @@ const GRADES: { grade: Grade; label: string; tone: Tone }[] = [
 function CardView({
   code,
   header,
+  wide,
   manifest,
   item,
   state,
@@ -169,6 +200,7 @@ function CardView({
 }: {
   code: string
   header: (right?: React.ReactNode) => React.ReactNode
+  wide: boolean
   manifest: Awaited<ReturnType<typeof loadManifest>>
   item: Item
   state: CardMap
@@ -188,19 +220,71 @@ function CardView({
   const check = (a: Answer = answer) => {
     if (!result && isReady(a)) setResult(mark(item, a))
   }
+  const tutor = () =>
+    openTutor({
+      course: code,
+      item: item.id,
+      about: `This card${place.title ? ` · ${place.title}` : ''}`,
+    })
+  const question = (
+    <Question
+      course={code}
+      item={item}
+      answer={answer}
+      onChange={setAnswer}
+      result={result}
+      seed={seed}
+      onAutoCheck={check}
+      onSubmit={() => check()}
+    />
+  )
+  if (wide)
+    return (
+      <DeskPage>
+        <DeskHeader
+          eyebrow={place.unit ?? 'Flashcards'}
+          title={place.title ?? 'Flashcards'}
+          time={time}
+        />
+        <DeskProgress label={label} value={value} />
+        <QuestionCard
+          actions={
+            <DeskActions onTutor={tutor}>
+              {result ? (
+                GRADES.map((g) => (
+                  <DeskGrade
+                    key={g.grade}
+                    {...g}
+                    interval={intervalLabel(prev, g.grade, now)}
+                    suggested={result.correct ? g.grade === 3 : g.grade === 1}
+                    onPress={() => onRate(g.grade)}
+                  />
+                ))
+              ) : (
+                <>
+                  <DeskButton
+                    label="Show answer"
+                    kind="secondary"
+                    onPress={() => setResult({ correct: false, points: 0 })}
+                  />
+                  <DeskButton
+                    label="Check answer"
+                    icon="check"
+                    disabled={!isReady(answer)}
+                    onPress={() => check()}
+                  />
+                </>
+              )}
+            </DeskActions>
+          }
+        >
+          {question}
+        </QuestionCard>
+      </DeskPage>
+    )
   return (
     <Screen
-      header={header(
-        <TutorButton
-          onPress={() =>
-            openTutor({
-              course: code,
-              item: item.id,
-              about: `This card${place.title ? ` · ${place.title}` : ''}`,
-            })
-          }
-        />,
-      )}
+      header={header(<TutorButton onPress={tutor} />)}
       footer={
         <ActionBar>
           {result ? (
@@ -256,23 +340,63 @@ function CardView({
           time={time}
         />
         <Progress label={label} value={value} />
-        <Question
-          course={code}
-          item={item}
-          answer={answer}
-          onChange={setAnswer}
-          result={result}
-          seed={seed}
-          onAutoCheck={check}
-          onSubmit={() => check()}
-        />
+        {question}
       </View>
     </Screen>
   )
 }
 
+/** A rating button in the desktop actions row: label and the next interval, toned like the iPhone's. */
+function DeskGrade({
+  label,
+  tone,
+  interval,
+  suggested,
+  onPress,
+}: {
+  label: string
+  tone: Tone
+  interval: string
+  suggested: boolean
+  onPress: () => void
+}) {
+  const { colors } = useTheme()
+  const t = tones[tone]
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, next in ${interval}`}
+      onPress={onPress}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.deskGrade,
+        {
+          backgroundColor: pressed || hovered ? colors.bgSelected : colors[t.bg],
+          borderColor: suggested ? colors[t.solid] : colors[t.bg],
+        },
+      ]}
+    >
+      <Text variant="labelMd" color={t.fg}>
+        {label}
+      </Text>
+      <Text variant="labelSm" color="textSecondary">
+        {interval}
+      </Text>
+    </Pressable>
+  )
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  deskStart: { flexDirection: 'row' },
+  deskGrade: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
+    height: 38,
+    paddingHorizontal: space[16],
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+  },
   body: { paddingHorizontal: space[20], paddingTop: space[12], paddingBottom: space[24], gap: 14 },
   grade: {
     flex: 1,

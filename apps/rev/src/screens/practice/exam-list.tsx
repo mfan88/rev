@@ -9,6 +9,7 @@ import { router, useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Button, NavHeader, Screen, SegmentedControl, Text } from '@/components'
+import { useLayout } from '@/hooks/use-layout'
 import { loadBank, loadExam, loadManifest } from '@/lib/packs'
 import { useClient } from '@/lib/session-context'
 import { useRequest } from '@/lib/use-request'
@@ -16,6 +17,7 @@ import { CourseMode } from '@/screens/learn/course-mode'
 import { useOpenTutor } from '@/screens/tutor/open'
 import { space } from '@/theme/tokens'
 import { courseTitle } from './decks'
+import { DeskButton, DeskHeader, DeskPage } from './desktop'
 import { examStore } from './exam-store'
 import { type AttemptStatus, attemptStatus } from './lib/exam'
 import {
@@ -83,6 +85,67 @@ export function ExamList({ code }: { code: string }) {
     await examStore.preload(more)
     return true
   }, [d, code, tick])
+  const { wide } = useLayout()
+
+  const body =
+    !d || !ready.data ? (
+      data.error ? (
+        <>
+          <Text color="dangerDefault">{`Couldn't load exams: ${data.error.message}`}</Text>
+          {wide ? (
+            <View style={styles.deskStart}>
+              <DeskButton label="Try again" kind="secondary" onPress={data.reload} />
+            </View>
+          ) : (
+            <Button label="Try again" kind="secondary" onPress={data.reload} />
+          )}
+        </>
+      ) : (
+        <Text color="textMuted">Loading…</Text>
+      )
+    ) : (
+      <>
+        {d.exams.length > 0 && (
+          <View style={styles.group}>
+            <Text variant="labelXs" color="textMuted">
+              EXAMS
+            </Text>
+            {d.exams.map((e) => {
+              const st = attemptStatus(e, examStore.storage, examKey(code, e.id))
+              return (
+                <HubRow
+                  key={e.id}
+                  icon="exam"
+                  tone={st.kind === 'done' ? 'success' : 'brand'}
+                  title={e.title}
+                  detail={statusText(st) ?? `${e.durationMin} min · ${count(e)} questions`}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/course/[code]/exam/[id]',
+                      params: { code, id: e.id },
+                    })
+                  }
+                />
+              )
+            })}
+          </View>
+        )}
+        {d.banks.map((b) => (
+          <Mocks key={b.id} code={code} bank={b} manifest={d.manifest} wide={wide} />
+        ))}
+        {d.exams.length === 0 && d.banks.length === 0 && (
+          <Text color="textMuted">This course has no exams yet.</Text>
+        )}
+      </>
+    )
+
+  if (wide)
+    return (
+      <DeskPage>
+        <DeskHeader eyebrow={courseTitle(code, d?.manifest)} title="Exams and mock exams" />
+        <View style={styles.deskBody}>{body}</View>
+      </DeskPage>
+    )
 
   return (
     <Screen
@@ -96,52 +159,7 @@ export function ExamList({ code }: { code: string }) {
         </>
       }
     >
-      <View style={styles.body}>
-        {!d || !ready.data ? (
-          data.error ? (
-            <>
-              <Text color="dangerDefault">{`Couldn't load exams: ${data.error.message}`}</Text>
-              <Button label="Try again" kind="secondary" onPress={data.reload} />
-            </>
-          ) : (
-            <Text color="textMuted">Loading…</Text>
-          )
-        ) : (
-          <>
-            {d.exams.length > 0 && (
-              <View style={styles.group}>
-                <Text variant="labelXs" color="textMuted">
-                  EXAMS
-                </Text>
-                {d.exams.map((e) => {
-                  const st = attemptStatus(e, examStore.storage, examKey(code, e.id))
-                  return (
-                    <HubRow
-                      key={e.id}
-                      icon="exam"
-                      tone={st.kind === 'done' ? 'success' : 'brand'}
-                      title={e.title}
-                      detail={statusText(st) ?? `${e.durationMin} min · ${count(e)} questions`}
-                      onPress={() =>
-                        router.push({
-                          pathname: '/course/[code]/exam/[id]',
-                          params: { code, id: e.id },
-                        })
-                      }
-                    />
-                  )
-                })}
-              </View>
-            )}
-            {d.banks.map((b) => (
-              <Mocks key={b.id} code={code} bank={b} manifest={d.manifest} />
-            ))}
-            {d.exams.length === 0 && d.banks.length === 0 && (
-              <Text color="textMuted">This course has no exams yet.</Text>
-            )}
-          </>
-        )}
-      </View>
+      <View style={styles.body}>{body}</View>
     </Screen>
   )
 }
@@ -159,10 +177,12 @@ function Mocks({
   code,
   bank,
   manifest,
+  wide,
 }: {
   code: string
   bank: Bank
   manifest: Awaited<ReturnType<typeof loadManifest>>
+  wide: boolean
 }) {
   const s = examStore.storage
   const mixes = bank.mixes ?? []
@@ -210,7 +230,13 @@ function Mocks({
           {mixes.find((m) => m.id === mix)?.description}
         </Text>
       ) : null}
-      <Button label="New mock exam" icon="arrow-right" onPress={() => open(newSeed())} />
+      {wide ? (
+        <View style={styles.deskStart}>
+          <DeskButton label="New mock exam" icon="arrow-right" onPress={() => open(newSeed())} />
+        </View>
+      ) : (
+        <Button label="New mock exam" icon="arrow-right" onPress={() => open(newSeed())} />
+      )}
       <View style={styles.codeRow}>
         <View style={styles.flex}>
           <Field
@@ -222,7 +248,21 @@ function Mocks({
             onSubmit={() => seed && open(seed)}
           />
         </View>
-        <Button label="Open" kind="secondary" disabled={!seed} onPress={() => seed && open(seed)} />
+        {wide ? (
+          <DeskButton
+            label="Open"
+            kind="secondary"
+            disabled={!seed}
+            onPress={() => seed && open(seed)}
+          />
+        ) : (
+          <Button
+            label="Open"
+            kind="secondary"
+            disabled={!seed}
+            onPress={() => seed && open(seed)}
+          />
+        )}
       </View>
       {mocks.map((m) => {
         const label = mixes.find((x) => x.id === m.mix)?.label
@@ -245,11 +285,19 @@ function Mocks({
                 onPress={() => known && open(m.seed, m.mix)}
               />
             </View>
-            <Button
-              label="Remove"
-              kind="secondary"
-              onPress={() => setMocks(forgetMock(s, code, bank.id, m.seed, m.mix))}
-            />
+            {wide ? (
+              <DeskButton
+                label="Remove"
+                kind="secondary"
+                onPress={() => setMocks(forgetMock(s, code, bank.id, m.seed, m.mix))}
+              />
+            ) : (
+              <Button
+                label="Remove"
+                kind="secondary"
+                onPress={() => setMocks(forgetMock(s, code, bank.id, m.seed, m.mix))}
+              />
+            )}
           </View>
         )
       })}
@@ -263,4 +311,6 @@ const styles = StyleSheet.create({
   group: { gap: space[12] },
   codeRow: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   mockRow: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  deskBody: { gap: space[24] },
+  deskStart: { flexDirection: 'row' },
 })

@@ -34,7 +34,7 @@ export function TopBar() {
   const base = code ? `/course/${code}` : ''
   const mode: Mode = pathname.startsWith(`${base}/exam`)
     ? 'exam'
-    : pathname.startsWith(`${base}/practice`)
+    : pathname.startsWith(`${base}/practice`) || pathname.startsWith(`${base}/cards`)
       ? 'practice'
       : 'study'
   const go = (m: Mode) => router.navigate((m === 'study' ? base : `${base}/${m}`) as Href)

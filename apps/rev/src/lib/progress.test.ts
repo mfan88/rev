@@ -201,4 +201,55 @@ describe('createProgress', () => {
     expect(await p.sync(api)).toBe(false)
     expect(await p.pendingCount()).toBe(1)
   })
+  it('counts answers into per-day tallies, once each', async () => {
+    const kv = memory()
+    const p = createProgress(kv)
+    const mine = await p.record('SE3309', 'a', 3, 1000)
+    const remote = {
+      ...mine,
+      id: 'remote-1',
+      item: 'b',
+      grade: 1 as const,
+      at: 61_000,
+      device: 'other',
+    }
+    const api = {
+      pushProgress: vi.fn(async (events: unknown[]) => ({ accepted: events.length })),
+      progress: vi.fn(async () => ({ events: [mine, remote], now: 99 })),
+    }
+    await p.sync(api)
+    await p.sync(api)
+    const days = Object.values(await p.tallies('SE3309'))
+    expect(days).toHaveLength(1)
+    expect(days[0]).toMatchObject({ n: 2, ok: 1, ms: 30_000 + 60_000 })
+  })
+
+  it('rebuilds tallies once from the whole log for a store made before them', async () => {
+    const kv = memory()
+    const old = { v: 1, device: 'd', cursor: 50, pending: [], seen: ['e1'], cards: {} }
+    await kv.setItem('rev:progress', JSON.stringify(old))
+    const e1: ReviewEvent = {
+      id: 'e1',
+      course: 'SE3309',
+      item: 'a',
+      grade: 3,
+      at: 1000,
+      device: 'd',
+    }
+    const e2 = { ...e1, id: 'e2', item: 'b', at: 2000 }
+    const api = {
+      pushProgress: vi.fn(async () => ({ accepted: 0 })),
+      progress: vi.fn(async (since = 0) =>
+        since === 0 ? { events: [e1, e2], now: 60 } : { events: [e2], now: 60 },
+      ),
+    }
+    const p = createProgress(kv)
+    await p.sync(api)
+    expect(api.progress).toHaveBeenCalledWith(0)
+    expect(Object.values(await p.tallies('SE3309'))[0]?.n).toBe(2)
+    api.progress.mockClear()
+    await p.sync(api)
+    expect(api.progress).not.toHaveBeenCalledWith(0)
+    expect(Object.values(await p.tallies('SE3309'))[0]?.n).toBe(2)
+  })
 })

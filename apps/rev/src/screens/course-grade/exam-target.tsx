@@ -6,10 +6,12 @@
 import type { Course } from '@review/grades'
 import { useEffect, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { Button, Text } from '@/components'
+import { Button, Icon, Text } from '@/components'
 import { useLayout } from '@/hooks/use-layout'
+import { useTheme } from '@/hooks/use-theme'
 import { FINALS, packCode } from '@/screens/home/courses'
-import { space } from '@/theme/tokens'
+import { DeskButton } from '@/screens/practice/desktop'
+import { radius, shadow, space } from '@/theme/tokens'
 import { useGrades } from '../grades/store'
 import { setExam, setTarget } from './edit'
 import { Field } from './field'
@@ -36,6 +38,7 @@ const ERRORS = {
 
 export function ExamAndTarget({ course }: { course: Course }) {
   const { save } = useGrades()
+  const { colors } = useTheme()
   const wide = useLayout().wide
   const saved = useMemo(() => formOf(course), [course])
   const [form, setForm] = useState(saved)
@@ -63,16 +66,55 @@ export function ExamAndTarget({ course }: { course: Course }) {
     )
   }
 
+  const note = msg && (
+    <Text
+      variant="bodySm"
+      color={msg.startsWith('Enter') ? 'dangerDefault' : 'textMuted'}
+      style={wide ? styles.flex : undefined}
+      accessibilityLiveRegion="polite"
+    >
+      {msg}
+    </Text>
+  )
+  const about =
+    "The exam shows in Home's countdown on every device. Leave the date empty if there is no final."
+
   return (
-    <View style={styles.root}>
-      <Text variant="h2">Exam and target</Text>
-      <Text variant="bodySm" color="textSecondary">
-        The exam shows in Home's countdown on every device. Leave the date empty if there is no
-        final.
-      </Text>
+    <View
+      style={
+        wide
+          ? [
+              styles.card,
+              { backgroundColor: colors.bgSurface, borderColor: colors.borderDefault },
+              shadow.card(colors),
+            ]
+          : styles.root
+      }
+    >
+      {wide ? (
+        <View style={styles.head}>
+          <Icon name="clock-countdown" size={20} color="brandPrimary" />
+          <View style={styles.flex}>
+            <Text variant="bodyLgStrong" accessibilityRole="header">
+              Exam and target
+            </Text>
+            <Text variant="bodySm" color="textSecondary">
+              {about}
+            </Text>
+          </View>
+        </View>
+      ) : (
+        <>
+          <Text variant="h2">Exam and target</Text>
+          <Text variant="bodySm" color="textSecondary">
+            {about}
+          </Text>
+        </>
+      )}
       <View style={[styles.fields, wide && styles.row]}>
         <Labeled label="Target" wide={wide} narrow>
           <Field
+            size={wide ? 'sm' : 'lg'}
             value={form.target}
             onChangeText={set('target')}
             suffix="%"
@@ -82,6 +124,7 @@ export function ExamAndTarget({ course }: { course: Course }) {
         </Labeled>
         <Labeled label="Exam date" wide={wide}>
           <Field
+            size={wide ? 'sm' : 'lg'}
             value={form.date}
             onChangeText={set('date')}
             placeholder="YYYY-MM-DD"
@@ -92,6 +135,7 @@ export function ExamAndTarget({ course }: { course: Course }) {
         </Labeled>
         <Labeled label="Start time" wide={wide} narrow>
           <Field
+            size={wide ? 'sm' : 'lg'}
             value={form.time}
             onChangeText={set('time')}
             placeholder="HH:MM"
@@ -102,6 +146,7 @@ export function ExamAndTarget({ course }: { course: Course }) {
         </Labeled>
         <Labeled label="Room" wide={wide}>
           <Field
+            size={wide ? 'sm' : 'lg'}
             value={form.room}
             onChangeText={set('room')}
             placeholder="Building and room"
@@ -109,27 +154,32 @@ export function ExamAndTarget({ course }: { course: Course }) {
           />
         </Labeled>
       </View>
-      <View style={[styles.actions, wide && styles.row]}>
-        <Button
-          label="Save"
-          onPress={() => submit()}
-          disabled={!dirty}
-          style={wide ? undefined : styles.full}
-        />
-        {!!form.date && (
-          <Button
-            kind="secondary"
-            label={done ? 'Mark as not written' : 'Mark exam as written'}
-            onPress={() => submit(!done)}
-            style={wide ? undefined : styles.full}
-          />
-        )}
-      </View>
-      {msg && (
-        <Text variant="bodySm" color={msg.startsWith('Enter') ? 'dangerDefault' : 'textMuted'}>
-          {msg}
-        </Text>
+      {wide ? (
+        <View style={styles.deskActions}>
+          {note || <View style={styles.flex} />}
+          {!!form.date && (
+            <DeskButton
+              kind="secondary"
+              label={done ? 'Mark as not written' : 'Mark exam as written'}
+              onPress={() => submit(!done)}
+            />
+          )}
+          <DeskButton label="Save" icon="check" onPress={() => submit()} disabled={!dirty} />
+        </View>
+      ) : (
+        <View style={styles.actions}>
+          <Button label="Save" onPress={() => submit()} disabled={!dirty} style={styles.full} />
+          {!!form.date && (
+            <Button
+              kind="secondary"
+              label={done ? 'Mark as not written' : 'Mark exam as written'}
+              onPress={() => submit(!done)}
+              style={styles.full}
+            />
+          )}
+        </View>
       )}
+      {!wide && note}
     </View>
   )
 }
@@ -157,6 +207,15 @@ function Labeled({
 
 const styles = StyleSheet.create({
   root: { gap: space[8] },
+  flex: { flex: 1 },
+  card: {
+    gap: space[16],
+    padding: space[20],
+    borderWidth: 1,
+    borderRadius: radius.xl,
+  },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: space[12] },
+  deskActions: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
   fields: { gap: space[12] },
   row: { flexDirection: 'row', alignItems: 'flex-end' },
   cell: { flex: 2 },

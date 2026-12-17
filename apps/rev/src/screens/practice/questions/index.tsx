@@ -5,6 +5,7 @@
 import type { Item } from '@review/schema'
 import { StyleSheet, View } from 'react-native'
 import { Html } from '@/components'
+import { useLayout } from '@/hooks/use-layout'
 import type { Answer, Marked } from '../lib/answers'
 import { typeLabel } from '../lib/text'
 import { Explanation, Tags, Verdict } from '../parts'
@@ -44,6 +45,8 @@ export type QuestionProps = {
 
 export function Question(p: QuestionProps) {
   const { item } = p
+  // Review Web sets the prompt in semibold (9:924); the iPhone keeps the regular body text.
+  const { wide } = useLayout()
   const tags = [
     { label: typeLabel(item), tone: 'neutral' as const },
     ...(item.tags ?? []).slice(0, 2).map((t) => ({ label: t, tone: 'accent' as const })),
@@ -51,7 +54,9 @@ export function Question(p: QuestionProps) {
   return (
     <View style={styles.stack}>
       <Tags tags={tags} />
-      {item.type !== 'problem' || item.prompt ? <Html html={item.prompt} /> : null}
+      {item.type !== 'problem' || item.prompt ? (
+        <Html html={item.prompt} weight={wide ? 'semibold' : 'regular'} />
+      ) : null}
       <Widget {...p} />
       {p.result && !p.hideExplanation && <After {...p} result={p.result} />}
     </View>

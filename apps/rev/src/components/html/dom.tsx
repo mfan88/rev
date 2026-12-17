@@ -13,18 +13,20 @@ type Props = {
   colors: Colors
   /** `bodyLg` for prompts and docs, `bodyMd` for options and explanations. */
   size: 'lg' | 'md'
+  /** `semibold` for practice question prompts on desktop (Review Web 9:924). */
+  weight?: 'regular' | 'semibold'
   /** Called with the href of a tapped link. */
   onLink?: (href: string) => Promise<void>
   dom?: DOMProps
 }
 
-export default function HtmlDom({ html, colors: c, size, onLink }: Props) {
+export default function HtmlDom({ html, colors: c, size, weight = 'regular', onLink }: Props) {
   const css = `
     :root { color-scheme: light dark; }
     html, body { margin: 0; padding: 0; background: transparent; }
     .rev-html {
       color: ${c.textPrimary};
-      font: ${size === 'lg' ? '17px/26px' : '15px/22px'} Geist_400Regular, Geist, -apple-system, system-ui, sans-serif;
+      font: 17px/26px Geist_400Regular, Geist, -apple-system, system-ui, sans-serif;
       overflow-wrap: anywhere;
     }
     .rev-html > :first-child { margin-top: 0; }
@@ -49,12 +51,17 @@ export default function HtmlDom({ html, colors: c, size, onLink }: Props) {
     .rev-html th, .rev-html td { border: 1px solid ${c.borderDefault}; padding: 6px 8px; min-width: 5em; overflow-wrap: normal; word-break: normal; }
     .rev-html img, .rev-html svg { max-width: 100%; height: auto; }
     .rev-html .katex-display { overflow-x: auto; overflow-y: hidden; }
+    /* On web every Html's <style> is global, so size and weight are classes, not per-instance
+       rules. Each Geist weight is its own family (expo-font); table cells stay regular. */
+    .rev-html.md { font-size: 15px; line-height: 22px; }
+    .rev-html.semibold { font-family: Geist_600SemiBold, Geist, -apple-system, system-ui, sans-serif; }
+    .rev-html.semibold td { font-family: Geist_400Regular, Geist, -apple-system, system-ui, sans-serif; }
   `
   return (
     <>
       <style>{css}</style>
       <div
-        className="rev-html"
+        className={['rev-html', size, weight].join(' ')}
         onClick={(e) => {
           const a = (e.target as HTMLElement).closest('a')
           if (a && onLink) {

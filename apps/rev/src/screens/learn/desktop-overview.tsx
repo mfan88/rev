@@ -12,6 +12,7 @@ import { useTheme } from '@/hooks/use-theme'
 import { liveItems, loadDeck, loadExam, loadManifest } from '@/lib/packs'
 import { type CardMap, progress } from '@/lib/progress'
 import { useClient } from '@/lib/session-context'
+import { type DayTally, duration, summarize } from '@/lib/study-stats'
 import { useRequest } from '@/lib/use-request'
 import { finalLabel, lookOf, spacedCode } from '@/screens/home/courses'
 import { useFinals, useGradeCourseFor } from '@/screens/home/use-finals'
@@ -27,18 +28,22 @@ const BADGE: Record<UnitStatus, { label: string; tone: Tone; bar: keyof Colors }
   mastered: { label: 'Mastered', tone: 'success', bar: 'brandPrimary' },
 }
 
-/** Card states of one course with the time they were read, re-read after every review. */
+/**
+ * Card states and study tallies of one course with the time they were read, re-read after
+ * every review.
+ */
 function useCardStates(code: string) {
   const client = useClient()
-  const [read, setRead] = useState<{ states: CardMap; now: number }>(() => ({
-    states: new Map(),
-    now: Date.now(),
-  }))
+  const [read, setRead] = useState<{
+    states: CardMap
+    days: Record<string, DayTally>
+    now: number
+  }>(() => ({ states: new Map(), days: {}, now: Date.now() }))
   useEffect(() => {
     let live = true
     const load = () =>
-      void progress.cardStates(code).then((s) => {
-        if (live) setRead({ states: s, now: Date.now() })
+      void Promise.all([progress.cardStates(code), progress.tallies(code)]).then(([s, days]) => {
+        if (live) setRead({ states: s, days, now: Date.now() })
       })
     load()
     void progress.sync(client)
@@ -54,7 +59,8 @@ function useCardStates(code: string) {
 export function DesktopOverview({ code }: { code: string }) {
   const client = useClient()
   const [sorted, setSorted] = useState(false)
-  const { states, now } = useCardStates(code)
+  const { states, days, now } = useCardStates(code)
+  const study = useMemo(() => summarize(days, now), [days, now])
   const data = useRequest(async () => {
     const m = await loadManifest(client, code)
     const [practice, exams] = await Promise.all([
@@ -77,7 +83,6 @@ export function DesktopOverview({ code }: { code: string }) {
     () => (d ? totalsOf(d.practice, states, now) : undefined),
     [d, states, now],
   )
-  const longAnswers = units.reduce((n, u) => n + u.longAnswers, 0)
   const rows = sorted ? byWeakness(units) : units
 
   const finals = useFinals()
@@ -117,25 +122,33 @@ export function DesktopOverview({ code }: { code: string }) {
             icon="list-checks"
             label="Answered"
             value={String(totals.practiced)}
-            note={`${totals.reviews} answer${totals.reviews === 1 ? '' : 's'} in all`}
-          />
-          <Stat
-            icon="clock-countdown"
-            label="Due for review"
-            value={String(totals.due)}
-            note={totals.due ? 'Ready to practise' : 'All caught up'}
-            good={!totals.due}
-          />
-          <Stat
-            icon="book-open-text"
-            label="Long answers"
-            value={String(longAnswers)}
-            note={longAnswers ? 'With model answers' : 'None in this course yet'}
-            onPress={
-              longAnswers
-                ? () => router.push({ pathname: '/course/[code]/long-answers', params: { code } })
-                : undefined
+            note={
+              study.today
+                ? `${study.today} answer${study.today === 1 ? '' : 's'} today`
+                : `${totals.reviews} answer${totals.reviews === 1 ? '' : 's'} in all`
             }
+            good={study.today > 0}
+          />
+          <Stat
+            icon="check"
+            label="Accuracy"
+            value={study.accuracy === undefined ? '–' : `${study.accuracy}%`}
+            note={
+              study.week.accuracy !== undefined
+                ? `${study.week.accuracy}% in the last 7 days`
+                : study.answers
+                  ? 'Nothing in the last 7 days'
+                  : 'Answer a question to start'
+            }
+            good={study.week.accuracy !== undefined && study.week.accuracy >= (study.accuracy ?? 0)}
+          />
+          <Stat
+            icon="clock"
+            label="Time studied"
+            value={duration(study.week.ms)}
+            note="This week"
+            good={study.week.ms > 0}
+            hint={`${duration(study.ms)} in all. Estimated from the gaps between your answers in a sitting.`}
           />
         </View>
       )}
@@ -157,6 +170,7 @@ function Stat({
   value,
   note,
   good,
+  hint,
   onPress,
 }: {
   icon: IconName
@@ -164,6 +178,8 @@ function Stat({
   value: string
   note: string
   good?: boolean
+  /** Extra screen-reader text, e.g. how a number is worked out. */
+  hint?: string
   onPress?: () => void
 }) {
   const { colors } = useTheme()
@@ -173,6 +189,7 @@ function Stat({
       onPress={onPress}
       accessibilityRole={onPress ? 'link' : undefined}
       accessibilityLabel={`${label}: ${value}. ${note}`}
+      accessibilityHint={hint}
       style={({ pressed }) => [
         styles.stat,
         {
