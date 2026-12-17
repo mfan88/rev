@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import {
   daysToFinal,
   finalLabel,
+  finalsFrom,
   finalWhere,
   greetingLine,
   groupCourses,
   type HomeCourse,
   masteryLabel,
   masteryOf,
+  packCode,
   spacedCode,
 } from './courses'
 
@@ -98,5 +100,29 @@ describe('finalLabel', () => {
     expect(finalLabel('SE3310')).toBe('Final · Sat, Dec 19 · 9:00 AM · UCC 61')
     expect(finalWhere('SE3351')).toBe('6:15 PM · AHB-3B15')
     expect(finalLabel('NOPE')).toBeNull()
+  })
+})
+
+describe('packCode and finalsFrom', () => {
+  it('maps grade course codes to pack codes', () => {
+    expect(packCode('SE 3309A')).toBe('SE3309')
+    expect(packCode('ECE 4436A')).toBe('ECE4436')
+    expect(packCode('se3310')).toBe('SE3310')
+    expect(packCode('Elective')).toBeNull()
+  })
+  it('lets a saved exam override or clear the default', () => {
+    const f = finalsFrom(
+      [
+        { code: 'ECE 4436A', exam: { date: '2026-12-21', time: '09:00', room: 'SEB 2200' } },
+        { code: 'SE 3310A', exam: null },
+        { code: 'SE 3316A' },
+      ],
+      { SE3310: { date: '2026-12-19' }, SE3316: { date: '2026-12-20' } },
+    )
+    expect(f).toEqual({
+      ECE4436: { date: '2026-12-21', time: '09:00', room: 'SEB 2200' },
+      SE3316: { date: '2026-12-20' },
+    })
+    expect(finalLabel('ECE4436', f)).toBe('Final · Mon, Dec 21 · 9:00 AM · SEB 2200')
   })
 })

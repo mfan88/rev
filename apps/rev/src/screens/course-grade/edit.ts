@@ -73,3 +73,50 @@ export function setFinal(c: Course, text: string): Course | 'invalid' {
   if (n === null || n > 100) return 'invalid'
   return { ...c, finalOverride: n }
 }
+
+/** Sets the course's target grade. Accepts 0–100. */
+export function setTarget(c: Course, text: string): Course | 'invalid' {
+  const n = parseNumber(text.replace('%', ''))
+  if (n === null || n > 100) return 'invalid'
+  return { ...c, target: n }
+}
+
+export type ExamInput = { date: string; time: string; room: string; done?: boolean }
+
+/** "9:00" → "09:00", "14:5" is refused; null when the text is not a 24-hour time. */
+function normTime(text: string): string | null {
+  const m = text.trim().match(/^(\d{1,2}):(\d{2})$/)
+  if (!m) return null
+  const h = Number(m[1])
+  const min = Number(m[2])
+  if (h > 23 || min > 59) return null
+  return `${String(h).padStart(2, '0')}:${m[2]}`
+}
+
+/** True for a real calendar date written YYYY-MM-DD. */
+function isDate(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false
+  const [y, m, d] = text.split('-').map(Number) as [number, number, number]
+  const t = new Date(y, m - 1, d)
+  return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d
+}
+
+/**
+ * Sets the final exam from the form. An empty date clears it (`exam: null`, which also hides any
+ * built-in date for the course). Time and room are optional.
+ */
+export function setExam(c: Course, input: ExamInput): Course | 'invalid-date' | 'invalid-time' {
+  const date = input.date.trim()
+  if (date === '') return { ...c, exam: null }
+  if (!isDate(date)) return 'invalid-date'
+  const exam: NonNullable<Course['exam']> = { date }
+  if (input.time.trim() !== '') {
+    const time = normTime(input.time)
+    if (!time) return 'invalid-time'
+    exam.time = time
+  }
+  const room = input.room.trim()
+  if (room) exam.room = room.slice(0, 120)
+  if (input.done) exam.done = true
+  return { ...c, exam }
+}

@@ -17,3 +17,15 @@ it('refuses a document that is not a course', () => {
   expect(parseCourse({ id: 'x' })).toBeUndefined()
   expect(parseCourse({ ...seedCourses[0], target: Number.NaN })).toBeUndefined()
 })
+
+it('keeps an exam date, time and room, and a cleared exam', () => {
+  const exam = { date: '2026-12-19', time: '09:00', room: 'UCC 61' }
+  expect(parseCourse({ ...structuredClone(seedCourses[0]), exam })?.exam).toEqual(exam)
+  expect(parseCourse({ ...structuredClone(seedCourses[0]), exam: null })?.exam).toBeNull()
+})
+
+it('refuses a malformed exam date or time', () => {
+  const c = structuredClone(seedCourses[0])
+  expect(parseCourse({ ...c, exam: { date: 'Dec 19' } })).toBeUndefined()
+  expect(parseCourse({ ...c, exam: { date: '2026-12-19', time: '9am' } })).toBeUndefined()
+})

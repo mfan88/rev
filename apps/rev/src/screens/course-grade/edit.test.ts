@@ -1,6 +1,16 @@
 import { seedCourses } from '@review/grades'
 import { describe, expect, it } from 'vitest'
-import { addItem, parseNumber, removeItem, scoreFrom, setFinal, setMissed, setScore } from './edit'
+import {
+  addItem,
+  parseNumber,
+  removeItem,
+  scoreFrom,
+  setExam,
+  setFinal,
+  setMissed,
+  setScore,
+  setTarget,
+} from './edit'
 
 const course = seedCourses[0]!
 const cat = course.categories[0]!
@@ -34,5 +44,39 @@ describe('course edits', () => {
     expect(setFinal(course, '87.5%')).toMatchObject({ finalOverride: 87.5 })
     expect(setFinal(course, '')).toMatchObject({ finalOverride: null })
     expect(setFinal(course, '120')).toBe('invalid')
+  })
+})
+
+describe('setTarget', () => {
+  it('accepts 0 to 100', () => {
+    expect(setTarget(course, '85')).toMatchObject({ target: 85 })
+    expect(setTarget(course, '72.5%')).toMatchObject({ target: 72.5 })
+    expect(setTarget(course, '120')).toBe('invalid')
+    expect(setTarget(course, 'abc')).toBe('invalid')
+  })
+})
+
+describe('setExam', () => {
+  it('saves a date with optional time and room', () => {
+    expect(setExam(course, { date: '2026-12-21', time: '9:00', room: ' SEB 2200 ' })).toMatchObject(
+      {
+        exam: { date: '2026-12-21', time: '09:00', room: 'SEB 2200' },
+      },
+    )
+    const bare = setExam(course, { date: '2026-12-21', time: '', room: '' })
+    expect(bare !== 'invalid-date' && bare !== 'invalid-time' && bare.exam).toEqual({
+      date: '2026-12-21',
+    })
+  })
+  it('clears with an empty date and refuses bad input', () => {
+    expect(setExam(course, { date: '', time: '9:00', room: 'x' })).toMatchObject({ exam: null })
+    expect(setExam(course, { date: '2026-02-30', time: '', room: '' })).toBe('invalid-date')
+    expect(setExam(course, { date: 'Dec 21', time: '', room: '' })).toBe('invalid-date')
+    expect(setExam(course, { date: '2026-12-21', time: '25:00', room: '' })).toBe('invalid-time')
+  })
+  it('keeps the written flag', () => {
+    expect(setExam(course, { date: '2026-12-17', time: '', room: '', done: true })).toMatchObject({
+      exam: { date: '2026-12-17', done: true },
+    })
   })
 })

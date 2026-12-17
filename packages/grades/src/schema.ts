@@ -10,6 +10,13 @@ const Text = v.pipe(v.string(), v.maxLength(500))
 const Num = v.pipe(v.number(), v.finite())
 const Count = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(1000))
 
+const Exam = v.object({
+  date: v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/)),
+  time: v.optional(v.pipe(v.string(), v.regex(/^([01]\d|2[0-3]):[0-5]\d$/))),
+  room: v.optional(v.pipe(v.string(), v.maxLength(120))),
+  done: v.optional(v.boolean()),
+})
+
 const Score = v.object({ earned: Num, total: Num })
 
 const Item = v.object({
@@ -58,6 +65,7 @@ export const CourseSchema = v.object({
   outlineNotes: v.optional(
     v.pipe(v.array(v.pipe(v.string(), v.maxLength(4000))), v.maxLength(100)),
   ),
+  exam: v.nullish(Exam),
 })
 
 /** The parsed course, or undefined when `doc` is not one. */

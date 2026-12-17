@@ -7,13 +7,14 @@ import type { Exam, Item } from '@review/schema'
 import { router } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
-import { Badge, Icon, type IconName, ProgressBar, Text } from '@/components'
+import { Badge, Button, Icon, type IconName, ProgressBar, Text } from '@/components'
 import { useTheme } from '@/hooks/use-theme'
 import { liveItems, loadDeck, loadExam, loadManifest } from '@/lib/packs'
 import { type CardMap, progress } from '@/lib/progress'
 import { useClient } from '@/lib/session-context'
 import { useRequest } from '@/lib/use-request'
 import { finalLabel, lookOf, spacedCode } from '@/screens/home/courses'
+import { useFinals, useGradeCourseFor } from '@/screens/home/use-finals'
 import { type Colors, radius, shadow, space, type Tone } from '@/theme/tokens'
 import { DesktopPage } from './desktop-page'
 import { byWeakness, summaryOf, totalsOf, type Unit, type UnitStatus, unitsOf } from './overview'
@@ -79,12 +80,29 @@ export function DesktopOverview({ code }: { code: string }) {
   const longAnswers = units.reduce((n, u) => n + u.longAnswers, 0)
   const rows = sorted ? byWeakness(units) : units
 
+  const finals = useFinals()
+  const gradeCourse = useGradeCourseFor(code)
   const look = lookOf({ code, title: d?.m.title ?? code })
-  const final = finalLabel(code)
+  const final = finalLabel(code, finals)
   const subtitle = d && [final ? `${final}.` : d.m.term, summaryOf(units)].join(' ')
 
   return (
-    <DesktopPage title={`${spacedCode(code)} · ${look.short}`} subtitle={subtitle}>
+    <DesktopPage
+      title={`${spacedCode(code)} · ${look.short}`}
+      subtitle={subtitle}
+      actions={
+        gradeCourse && (
+          <Button
+            kind="secondary"
+            icon={null}
+            label="Exam and target"
+            onPress={() =>
+              router.push({ pathname: '/grades/[id]', params: { id: gradeCourse.id } })
+            }
+          />
+        )
+      }
+    >
       {data.loading && !d && <ActivityIndicator />}
       {data.error && <Text color="dangerDefault">{data.error.message}</Text>}
       {totals && (

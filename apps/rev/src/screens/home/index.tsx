@@ -22,6 +22,7 @@ import { useRequest } from '@/lib/use-request'
 import { space } from '@/theme/tokens'
 import {
   daysToFinal,
+  type Finals,
   finalLabel,
   finalWhere,
   greetingLine,
@@ -34,15 +35,24 @@ import {
   OWNER,
   spacedCode,
 } from './courses'
+import { useFinals } from './use-finals'
 import { usePins } from './use-pins'
 
 /** Third line of a row: the final's date when known, else what the pack holds. */
-function metaOf(c: HomeCourse, now: Date, longAnswers: boolean, m: Mastery | null): string {
-  const d = daysToFinal(c.code, now)
+function metaOf(
+  c: HomeCourse,
+  now: Date,
+  longAnswers: boolean,
+  m: Mastery | null,
+  finals: Finals,
+): string {
+  const d = daysToFinal(c.code, now, finals)
   if (d !== null && d >= 0) {
-    const where = finalWhere(c.code)
+    const where = finalWhere(c.code, finals)
     const soon = d === 0 ? 'Final today' : d === 1 ? 'Final tomorrow' : null
-    const when = soon ? [soon, where].filter(Boolean).join(' · ') : (finalLabel(c.code) ?? '')
+    const when = soon
+      ? [soon, where].filter(Boolean).join(' · ')
+      : (finalLabel(c.code, finals) ?? '')
     return m?.due ? `${when} · ${m.due} due` : when
   }
   if (m) return masteryLabel(m)
@@ -94,7 +104,11 @@ export function Home() {
   const now = useMemo(() => new Date(), [])
   const mastery = useMastery(data.data ?? [], now)
   const courses = data.data ?? []
-  const sections = useMemo(() => groupCourses(courses, pins, now), [courses, pins, now])
+  const finals = useFinals()
+  const sections = useMemo(
+    () => groupCourses(courses, pins, now, finals),
+    [courses, pins, now, finals],
+  )
   const tutorCourse = pins[0] ?? sections[0]?.courses[0]?.code
 
   return (
@@ -133,6 +147,7 @@ export function Home() {
           {greetingLine(
             now,
             courses.map((c) => c.code),
+            finals,
           )}
         </Text>
         <Text variant="h1">Keep going, {OWNER}</Text>
@@ -154,7 +169,13 @@ export function Home() {
                 key={c.code}
                 title={look.short}
                 detail={spacedCode(c.code)}
-                meta={metaOf(c, now, hasPredicted(course?.manifest), mastery[c.code] ?? null)}
+                meta={metaOf(
+                  c,
+                  now,
+                  hasPredicted(course?.manifest),
+                  mastery[c.code] ?? null,
+                  finals,
+                )}
                 icon={look.icon}
                 tone={look.tone}
                 pinned={pins.includes(c.code)}

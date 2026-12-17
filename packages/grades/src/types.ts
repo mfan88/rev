@@ -64,4 +64,17 @@ export type Course = {
   /** Actual final course grade from the registrar, which replaces the calculated grade when set. */
   finalOverride?: number | null
   outlineNotes?: string[]
+  /** The final exam, when scheduled; `null` once cleared, so a built-in default is not shown. */
+  exam?: Exam | null
+}
+
+export type Exam = {
+  /** Local date, YYYY-MM-DD. */
+  date: string
+  /** Local start time, HH:MM (24 h). */
+  time?: string
+  /** Building and room. */
+  room?: string
+  /** Written already (hides it from countdowns even on the day). */
+  done?: boolean
 }

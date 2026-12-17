@@ -29,16 +29,47 @@ const FALLBACK: Omit<Look, 'short'> = { icon: 'book-open-text', tone: 'neutral' 
  * Add a course here when its final is scheduled; courses without one are grouped by term. Set
  * `done` once it is written, so it leaves the countdown even on the day.
  */
-export const FINALS: Record<
-  string,
-  { date: string; time?: string; room?: string; done?: boolean }
-> = {
+export type Final = { date: string; time?: string; room?: string; done?: boolean }
+export type Finals = Record<string, Final>
+
+/**
+ * Built-in defaults. The exam saved on a grade course (Grades → course → Exam and target) wins,
+ * and syncs across devices; see `finalsFrom`.
+ */
+export const FINALS: Finals = {
   SE3309: { date: '2026-12-17', done: true },
   // Accommodated start times and rooms from Examination Services.
   SE3352: { date: '2026-12-17', time: '09:00', room: 'AHB-3B15' },
   SE3310: { date: '2026-12-19', time: '09:00', room: 'UCC 61' },
   SE3316: { date: '2026-12-20', time: '14:00', room: 'IGAB ON010' },
   SE3351: { date: '2026-12-22', time: '18:15', room: 'AHB-3B15' },
+}
+
+/** A grade course's code ("SE 3309A") as a pack code ("SE3309"), or null when it is not one. */
+export function packCode(gradeCode: string): string | null {
+  const m = gradeCode
+    .toUpperCase()
+    .replace(/\s+/g, '')
+    .match(/^([A-Z]{2,4}\d{3,4})[A-Z]?$/)
+  return m?.[1] ?? null
+}
+
+/**
+ * The finals to show: the defaults above, overridden by each grade course's `exam`. A course
+ * whose exam was cleared (`exam: null`) drops its default.
+ */
+export function finalsFrom(
+  courses: { code: string; exam?: Final | null }[],
+  defaults: Finals = FINALS,
+): Finals {
+  const out: Finals = { ...defaults }
+  for (const c of courses) {
+    const code = packCode(c.code)
+    if (!code || c.exam === undefined) continue
+    if (c.exam === null) delete out[code]
+    else out[code] = c.exam
+  }
+  return out
 }
 
 /** "SE3309" → "SE 3309". */
@@ -56,17 +87,16 @@ const dayOf = (ymd: string) => {
 const startOfDay = (t: Date) => new Date(t.getFullYear(), t.getMonth(), t.getDate())
 
 /** Days from today to the final: 0 = today, negative = past, null = unknown. */
-export function daysToFinal(code: string, now: Date): number | null {
-  const f = FINALS[code]
+export function daysToFinal(code: string, now: Date, finals: Finals = FINALS): number | null {
+  const f = finals[code]
   if (!f) return null
   if (f.done) return -1
   return Math.round((dayOf(f.date).getTime() - startOfDay(now).getTime()) / 86_400_000)
 }
 
-/** "Final · Thu, Dec 17 · 9:00 AM", or null when no date is known. */
 /** "9:00 AM · UCC 61", or null when neither is known. */
-export function finalWhere(code: string): string | null {
-  const f = FINALS[code]
+export function finalWhere(code: string, finals: Finals = FINALS): string | null {
+  const f = finals[code]
   if (!f) return null
   const parts: string[] = []
   if (f.time) {
@@ -83,22 +113,22 @@ export function finalWhere(code: string): string | null {
 }
 
 /** "Final · Sat, Dec 19 · 9:00 AM · UCC 61", or null when no date is known. */
-export function finalLabel(code: string): string | null {
-  const f = FINALS[code]
+export function finalLabel(code: string, finals: Finals = FINALS): string | null {
+  const f = finals[code]
   if (!f) return null
   const day = dayOf(f.date).toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
   })
-  const where = finalWhere(code)
+  const where = finalWhere(code, finals)
   return where ? `Final · ${day} · ${where}` : `Final · ${day}`
 }
 
 /** "Thursday, Dec 17 · 2 finals left" (the count only when some finals are still ahead). */
-export function greetingLine(now: Date, codes: string[]): string {
+export function greetingLine(now: Date, codes: string[], finals: Finals = FINALS): string {
   const day = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
-  const left = codes.filter((c) => (daysToFinal(c, now) ?? -1) >= 0).length
+  const left = codes.filter((c) => (daysToFinal(c, now, finals) ?? -1) >= 0).length
   return left ? `${day} · ${left} final${left === 1 ? '' : 's'} left` : day
 }
 
@@ -119,7 +149,12 @@ export type HomeSection = { title: string; courses: HomeCourse[] }
  * Pinned courses first, then finals in the next 7 days (soonest first), then every other course
  * by term. A course appears once, in the first group that takes it.
  */
-export function groupCourses(courses: HomeCourse[], pins: string[], now: Date): HomeSection[] {
+export function groupCourses(
+  courses: HomeCourse[],
+  pins: string[],
+  now: Date,
+  finals: Finals = FINALS,
+): HomeSection[] {
   const left = new Map(courses.map((c) => [c.code, c]))
   const take = (codes: string[]) =>
     codes.flatMap((code) => {
@@ -132,7 +167,7 @@ export function groupCourses(courses: HomeCourse[], pins: string[], now: Date): 
   const pinned = take(pins)
   if (pinned.length) out.push({ title: 'Pinned', courses: pinned })
   const soon = [...left.values()]
-    .map((c) => ({ code: c.code, d: daysToFinal(c.code, now) }))
+    .map((c) => ({ code: c.code, d: daysToFinal(c.code, now, finals) }))
     .filter((x): x is { code: string; d: number } => x.d !== null && x.d >= 0 && x.d <= 7)
     .sort((a, b) => a.d - b.d)
     .map((x) => x.code)

@@ -33,6 +33,7 @@ import { radius, space, tones } from '@/theme/tokens'
 import { needCard } from '../grades/model'
 import { useGrades } from '../grades/store'
 import { addItem, removeItem, renameItem, scoreFrom, setFinal, setScore } from './edit'
+import { ExamAndTarget } from './exam-target'
 import { Field } from './field'
 
 export function CourseGrade({ id }: { id: string }) {
@@ -67,6 +68,7 @@ export function CourseGrade({ id }: { id: string }) {
         {menu && <CourseMenu course={course} onClose={() => setMenu(false)} />}
         <Summary course={course} />
         <NeedCard course={course} />
+        <ExamAndTarget course={course} />
         <Text variant="h2">Categories</Text>
         <Categories course={course} />
         {summarize(course).rules.map((r) => (

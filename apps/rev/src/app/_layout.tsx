@@ -15,6 +15,7 @@ import { AppShell } from '@/components/desktop'
 import { useTheme } from '@/hooks/use-theme'
 import { BackgroundSync } from '@/lib/background-sync'
 import { SessionProvider, useSession } from '@/lib/session-context'
+import { GradesProvider } from '@/screens/grades/store'
 
 SplashScreen.preventAutoHideAsync()
 
@@ -80,7 +81,9 @@ function Routes() {
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
       {session.status === 'paired' && <BackgroundSync client={session.client} />}
-      <AppShell enabled={paired}>{stack}</AppShell>
+      <AppShell enabled={paired}>
+        {paired ? <GradesProvider>{stack}</GradesProvider> : stack}
+      </AppShell>
     </>
   )
 }
