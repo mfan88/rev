@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "rev",
+  "version": "0.1.0",
+  "identifier": "me.zuxi.rev",
+  "build": {
+    "frontendDist": "../../rev/dist",
+    "devUrl": "http://localhost:8081",
+    "beforeDevCommand": "pnpm --filter @review/rev web",
+    "beforeBuildCommand": "pnpm --filter @review/rev build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "rev",
+        "width": 1440,
+        "height": 960,
+        "minWidth": 1024,
+        "minHeight": 680,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'unsafe-eval'; connect-src 'self' ipc: http://ipc.localhost https: http://localhost:* http://127.0.0.1:*; frame-src 'self' blob: data:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg"],
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.png"
+    ],
+    "category": "Education",
+    "macOS": {
+      "minimumSystemVersion": "13.0"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "REPLACE_WITH_TAURI_UPDATER_PUBLIC_KEY",
+      "endpoints": ["https://github.com/mfan88/rev-releases/releases/latest/download/latest.json"]
+    }
+  }
+}

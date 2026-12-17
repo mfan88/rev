@@ -20,6 +20,7 @@
     "@review/api": "workspace:*",
     "@review/grades": "workspace:*",
     "@review/schema": "workspace:*",
+    "@tauri-apps/api": "^2",
     "expo": "~58.1.4",
     "expo-constants": "~58.0.16",
     "expo-file-system": "~58.0.18",

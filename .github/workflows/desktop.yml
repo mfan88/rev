@@ -1,0 +1,72 @@
+name: Desktop
+
+on:
+  pull_request:
+    paths: &paths
+      - apps/desktop/**
+      - apps/rev/**
+      - apps/rev/src/lib/secure-storage*
+      - .github/workflows/desktop.yml
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      # Tauri needs apps/rev/dist (frontendDist) to exist.
+      - run: pnpm --filter @review/rev build
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - run: cargo fmt --check
+        working-directory: apps/desktop/src-tauri
+      - run: cargo clippy --all-targets -- -D warnings
+        working-directory: apps/desktop/src-tauri
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      # Tauri needs apps/rev/dist (frontendDist) to exist.
+      - run: pnpm --filter @review/rev build
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      # The web export is already built above, so the config override skips beforeBuildCommand.
+      - run: >-
+          pnpm --filter @review/desktop tauri build --bundles app --no-sign
+          --config '{"bundle":{"createUpdaterArtifacts":false},"build":{"beforeBuildCommand":""}}'
+      - run: ditto -c -k --keepParent apps/desktop/src-tauri/target/release/bundle/macos/rev.app rev-unsigned-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rev-unsigned-macos
+          path: rev-unsigned-macos.zip
+          retention-days: 7

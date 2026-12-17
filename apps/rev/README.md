@@ -73,6 +73,14 @@ src/
   lib/            session + pairing, pack loading, request hook, fetch shims
 ```
 
+## Desktop (Mac app)
+
+On web at 1024 px or wider every paired route renders inside `components/desktop/AppShell` (top bar,
+sidebar, and the assistant panel from 1280 px). `useLayout()` returns `wide` and `full`, which are
+always false on iPhone. A screen that wants a desktop version branches on `useLayout().wide` inside
+its own folder. The Mac app is `apps/desktop` (see its README); in Tauri the session lives in the
+macOS Keychain.
+
 Rules:
 
 - Colors come from `useTheme().colors` or a token name (`color="textMuted"`), never a hex.
@@ -99,6 +107,8 @@ Rules:
 | `/tutor?course=&section=&item=&q=` | `app/tutor.tsx` (form sheet) | `screens/tutor` (04 · AI tutor, 12:212) |
 | `/grades` | `app/grades/index.tsx` | `screens/grades` (06 · At a glance, 14:319) |
 | `/grades/[id]` | `app/grades/[id].tsx` | `screens/course-grade` (07 · Course detail, 15:409) |
+| `/welcome` | `app/welcome.tsx` | `screens/landing` (Review Web "00 · Landing"; wide web only, once per launch) |
+| `/add-material` | `app/add-material.tsx` | placeholder until E4 (Mac/web only) |
 
 Every route but `/pair` sits behind `Stack.Protected` in `app/_layout.tsx` and needs a paired
 device. The session (server URL, device key, optional Cloudflare Access service token) is one
@@ -115,7 +125,7 @@ Phase D is built by three streams at once. Each owns its folders and edits nothi
 | C · Grades | `screens/grades`, `screens/course-grade`, `app/grades/*`, new `lib/grades-store.ts` | `app/grades/import.tsx` |
 
 Shared, frozen during the streams (change only through the lead thread):
-`components/*`, `theme/*`, `hooks/*`, `lib/session*.ts(x)`, `lib/packs.ts`, `lib/use-request.ts`,
+`components/*`, `components/desktop/*`, `theme/*`, `hooks/*`, `hooks/use-layout.ts`, `lib/session*.ts(x)`, `lib/packs.ts`, `lib/use-request.ts`,
 `lib/fetch*.ts`, `lib/storage.ts` (local preferences, keys prefixed by feature), `lib/secure-storage*.ts`, `app/_layout.tsx`, `app/course/[code]/_layout.tsx`,
 `screens/learn/course-mode.tsx` (A and B both render it), `app.json`, `package.json`.
 

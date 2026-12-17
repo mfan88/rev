@@ -11,6 +11,7 @@ import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
+import { AppShell } from '@/components/desktop'
 import { useTheme } from '@/hooks/use-theme'
 import { BackgroundSync } from '@/lib/background-sync'
 import { SessionProvider, useSession } from '@/lib/session-context'
@@ -44,33 +45,42 @@ function Routes() {
   }, [session.status])
   if (session.status === 'loading') return null
   const paired = session.status === 'paired'
+  const stack = (
+    <Stack
+      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bgCanvas } }}
+    >
+      <Stack.Protected guard={paired}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="course/[code]" />
+        <Stack.Screen
+          name="tutor"
+          options={{
+            presentation: 'formSheet',
+            sheetAllowedDetents: [0.7, 1],
+            sheetGrabberVisible: true,
+            sheetCornerRadius: 16,
+            contentStyle: { backgroundColor: colors.bgSurface },
+          }}
+        />
+        <Stack.Screen name="grades" />
+        <Stack.Screen name="search" />
+        <Stack.Screen
+          name="add-material"
+          options={{ presentation: 'transparentModal', animation: 'fade' }}
+        />
+      </Stack.Protected>
+      <Stack.Protected guard={!paired}>
+        <Stack.Screen name="pair" />
+      </Stack.Protected>
+      {/* Must come after the guarded groups: a blocked guard falls back to the first screen. */}
+      <Stack.Screen name="welcome" />
+    </Stack>
+  )
   return (
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
       {session.status === 'paired' && <BackgroundSync client={session.client} />}
-      <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bgCanvas } }}
-      >
-        <Stack.Protected guard={paired}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="course/[code]" />
-          <Stack.Screen
-            name="tutor"
-            options={{
-              presentation: 'formSheet',
-              sheetAllowedDetents: [0.7, 1],
-              sheetGrabberVisible: true,
-              sheetCornerRadius: 16,
-              contentStyle: { backgroundColor: colors.bgSurface },
-            }}
-          />
-          <Stack.Screen name="grades" />
-          <Stack.Screen name="search" />
-        </Stack.Protected>
-        <Stack.Protected guard={!paired}>
-          <Stack.Screen name="pair" />
-        </Stack.Protected>
-      </Stack>
+      <AppShell enabled={paired}>{stack}</AppShell>
     </>
   )
 }

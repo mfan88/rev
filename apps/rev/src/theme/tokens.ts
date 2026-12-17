@@ -98,6 +98,9 @@ export const space = { 4: 4, 8: 8, 12: 12, 16: 16, 20: 20, 24: 24 } as const
 
 export const radius = { sm: 6, md: 8, lg: 12, xl: 16, full: 999 } as const
 
+/** Window widths (web) where the desktop chrome appears: sidebar at `wide`, assistant panel at `full`. */
+export const breakpoints = { wide: 1024, full: 1280 } as const
+
 /** Font family names as loaded in `src/app/_layout.tsx`. */
 export const fonts = {
   regular: 'Geist_400Regular',
