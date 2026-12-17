@@ -33,9 +33,15 @@ copied into the Keychain on first read, then removed from localStorage.
 Release builds check for an update at launch and install it in the background; it takes effect on
 the next launch. Debug builds never check. The `desktop-release` workflow (tag `rev-mac-v*`) builds
 and signs the app with `tauri-action`, and publishes the DMG, the updater archive and `latest.json`
-to the public repo `mfan88/rev-releases`. That repo exists only to hold release assets, because
-`review-shell` is private. The updater reads
-`https://github.com/mfan88/rev-releases/releases/latest/download/latest.json`.
+as a release of this repo (`mfan88/rev`, public) with the built-in `GITHUB_TOKEN`. The updater reads
+`https://github.com/mfan88/rev/releases/latest/download/latest.json`, then the old
+`mfan88/rev-releases` feed as a fallback. Only Mac builds may be released here, since the updater
+follows the repo's latest release.
+
+Copies built before the move only read `rev-releases`. While the `RELEASES_TOKEN` secret exists, the
+workflow also publishes each `latest.json` there (pointing at this repo's assets), so they update
+into a build that reads this repo. Once every Mac has updated, delete the secret, archive
+`rev-releases` and drop it from `plugins.updater.endpoints`.
 
 ## One-time setup on the Mac
 
@@ -48,8 +54,7 @@ to the public repo `mfan88/rev-releases`. That repo exists only to hold release 
       Put the public key in `src-tauri/tauri.conf.json` under `plugins.updater.pubkey`, and store the
       private key and its password as `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
       The release workflow refuses to run until the pubkey is set.
-- [ ] **Release repo.** Create `mfan88/rev-releases` as a public repo initialized with a README
-      (tauri-action needs an existing commit to tag), then a fine-grained token with
-      `contents: write` on that repo only, stored as `RELEASES_TOKEN`.
+- [ ] **Bridge token** (only while old copies exist): a fine-grained token with `contents: write` on
+      `mfan88/rev-releases` only, stored as `RELEASES_TOKEN`.
 - [ ] **First release.** Set the version in `src-tauri/tauri.conf.json` (and `Cargo.toml`), commit,
       then push the tag: `git tag rev-mac-v0.1.0 && git push origin rev-mac-v0.1.0`.
