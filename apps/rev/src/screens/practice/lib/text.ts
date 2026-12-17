@@ -36,16 +36,23 @@ export function decodeEntities(s: string): string {
 }
 
 /**
+ * Prerendered KaTeX in an HTML fragment as plain text from its TeX source, with `pad` on each side;
+ * the rest is left as is. Without this, stripping tags prints the formula three times (MathML, TeX, HTML).
+ */
+export function mathToText(html: string, pad = ''): string {
+  return html.replace(
+    /<span class="katex(?:-display)?">[\s\S]*?<annotation encoding="application\/x-tex">([\s\S]*?)<\/annotation>[\s\S]*?<\/span><\/span><\/span>(?:<\/span>)?/g,
+    (_m, tex: string) => `${pad}${texToText(decodeEntities(tex.trim()))}${pad}`,
+  )
+}
+
+/**
  * Text of an HTML fragment. Prerendered KaTeX becomes readable text from its TeX source (the MathML
  * and HTML copies would otherwise print the formula twice); `<br>` and block ends become spaces.
  * Diagrams (`<img>`/`<picture>`) leave nothing but their alt text.
  */
 export function htmlToText(html: string): string {
-  const noMath = html.replace(
-    /<span class="katex(?:-display)?">[\s\S]*?<annotation encoding="application\/x-tex">([\s\S]*?)<\/annotation>[\s\S]*?<\/span><\/span><\/span>(?:<\/span>)?/g,
-    (_m, tex: string) => ` ${texToText(decodeEntities(tex.trim()))} `,
-  )
-  const text = noMath
+  const text = mathToText(html, ' ')
     .replace(/<img\b[^>]*\balt="([^"]*)"[^>]*>/gi, ' [$1] ')
     .replace(/<style[\s\S]*?<\/style>|<svg[\s\S]*?<\/svg>/gi, ' ')
     .replace(/<br\s*\/?>/gi, ' ')

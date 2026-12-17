@@ -9,7 +9,7 @@ import { shuffled } from '@/lib/rounds'
 import { radius, space, type as typeRamp } from '@/theme/tokens'
 import type { Marked } from '../lib/answers'
 import { optionOrder, seededRandom } from '../lib/shuffle'
-import { clozeParts, decodeEntities, htmlToText } from '../lib/text'
+import { clozeParts, decodeEntities, htmlToText, mathToText } from '../lib/text'
 import { Pill, resultLook } from '../parts'
 
 export const LETTERS = 'ABCDEFGHIJ'
@@ -306,7 +306,7 @@ export function ClozeQuestion({
     <View style={styles.options}>
       <Text variant="bodyLg">
         {parts.map((p, k) => {
-          if (typeof p === 'string') return decodeEntities(p.replace(/<[^>]*>/g, ''))
+          if (typeof p === 'string') return decodeEntities(mathToText(p).replace(/<[^>]*>/g, ''))
           const fill = fills[p] ?? ''
           const ok = detail?.[p]
           const chosen = !done && target === p

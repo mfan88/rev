@@ -5,6 +5,7 @@ import {
   clozeParts,
   htmlToText,
   itemsByUnit,
+  mathToText,
   placeOf,
   snippet,
   typeLabel,
@@ -23,6 +24,12 @@ describe('htmlToText', () => {
     const k =
       '<span class="katex"><span class="katex-mathml"><math><semantics><mrow><msup><mn>2</mn><mn>256</mn></msup></mrow><annotation encoding="application/x-tex">2^{256}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="mord">2</span></span></span></span>'
     expect(htmlToText(`About ${k} keys`)).toBe('About 2²⁵⁶ keys')
+  })
+  it('keeps the spacing around math in cloze text', () => {
+    const d =
+      '<span class="katex"><span class="katex-mathml"><math><semantics><mrow><mi>δ</mi></mrow><annotation encoding="application/x-tex">\\delta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="mord mathnormal">δ</span></span></span></span>'
+    expect(mathToText(`A DFA’s ${d} takes a `)).toBe('A DFA’s δ takes a ')
+    expect(mathToText('<b>only html</b>')).toBe('<b>only html</b>')
   })
 })
 

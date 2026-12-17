@@ -2,6 +2,7 @@
  * Plain-text copies of long answers for notes, and the clipboard. Long answers are desktop-only
  * here, where the app is a web page, so the browser clipboard is enough.
  */
+import { mathToText } from '../practice/lib/text'
 import type { LongAnswer } from './collect'
 
 const ENTITIES: Record<string, string> = {
@@ -16,7 +17,7 @@ const ENTITIES: Record<string, string> = {
 
 /** Pack HTML to readable text: block ends become line breaks, tags go, entities decode. */
 export function htmlToText(html: string): string {
-  return html
+  return mathToText(html)
     .replace(/<(script|style|annotation)[^>]*>[\s\S]*?<\/\1>/gi, '')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(p|div|li|h[1-6]|pre|tr|table|ul|ol|blockquote)>/gi, '\n')
