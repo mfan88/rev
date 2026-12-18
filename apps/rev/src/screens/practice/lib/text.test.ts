@@ -5,6 +5,7 @@ import {
   clozeParts,
   htmlToText,
   itemsByUnit,
+  mathToText,
   placeOf,
   snippet,
   typeLabel,
@@ -23,6 +24,15 @@ describe('htmlToText', () => {
     const k =
       '<span class="katex"><span class="katex-mathml"><math><semantics><mrow><msup><mn>2</mn><mn>256</mn></msup></mrow><annotation encoding="application/x-tex">2^{256}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="mord">2</span></span></span></span>'
     expect(htmlToText(`About ${k} keys`)).toBe('About 2²⁵⁶ keys')
+  })
+  it('keeps the spacing around math in cloze text', () => {
+    const d =
+      '<span class="katex"><span class="katex-mathml"><math><semantics><mrow><mi>δ</mi></mrow><annotation encoding="application/x-tex">\\delta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="mord mathnormal">δ</span></span></span></span>'
+    expect(mathToText(`A DFA’s ${d} takes a `)).toBe('A DFA’s δ takes a ')
+    expect(mathToText('<b>only html</b>')).toBe('<b>only html</b>')
+    const plain =
+      '<span class="katex" data-tex="xy^iz\\in L"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0191em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">x</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8247em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span></span></span></span></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span></span></span></span><!--/katex-->'
+    expect(mathToText(`so ${plain} holds`)).toBe(`so ${texToText('xy^iz\\in L')} holds`)
   })
 })
 
