@@ -1,6 +1,6 @@
 /**
  * The assistant panel's composer (Review Web "Chat Composer", 7:103): a multi-line field, then
- * Add material, the Tutor mode switch and Send. Enter sends; Shift+Enter adds a line; the field grows to 160 px. Desktop
+ * the Tutor mode switch and Send. Enter sends; Shift+Enter adds a line; the field grows to 160 px. Desktop
  * only, so no voice input (the iPhone sheet keeps the shared `ChatComposer`).
  */
 import { type ComponentRef, type RefObject, useEffect, useRef, useState } from 'react'
@@ -20,7 +20,6 @@ type Props = {
   placeholder: string
   tutorMode: boolean
   onToggleTutor: () => void
-  onAttach: () => void
   /** When set, a lightbulb button brings back the hidden suggestions card. */
   onShowSuggestions?: () => void
   /** Set to a function that focuses the field and puts the cursor at the end. */
@@ -86,14 +85,6 @@ export function PanelComposer(p: Props) {
         ]}
       />
       <View style={styles.actions}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Add material"
-          onPress={p.onAttach}
-          style={({ pressed }) => [styles.icon, pressed && { backgroundColor: colors.bgSubtle }]}
-        >
-          <Icon name="plus" size={18} color="textSecondary" />
-        </Pressable>
         <Pressable
           accessibilityRole="switch"
           accessibilityLabel="Tutor mode"

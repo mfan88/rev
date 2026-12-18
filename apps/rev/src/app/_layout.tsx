@@ -67,10 +67,6 @@ function Routes() {
         <Stack.Screen name="search" />
         <Stack.Screen name="jobs" />
         <Stack.Screen name="settings" />
-        <Stack.Screen
-          name="add-material"
-          options={{ presentation: 'transparentModal', animation: 'fade' }}
-        />
       </Stack.Protected>
       <Stack.Protected guard={!paired}>
         <Stack.Screen name="pair" />

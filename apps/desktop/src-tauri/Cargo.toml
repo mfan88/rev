@@ -1,6 +1,6 @@
 [package]
 name = "rev-desktop"
-version = "0.1.12"
+version = "0.1.13"
 description = "rev for Mac: a Tauri shell around the rev web export"
 edition = "2021"
 

@@ -14,7 +14,7 @@ export const SIDEBAR_WIDTH = 256
 
 type Item = { label: string; icon: IconName; href: string; exact?: boolean }
 
-/** Desktop sidebar: search, add material, navigation and the course list. */
+/** Desktop sidebar: search, navigation and the course list. */
 export function Sidebar() {
   const { colors } = useTheme()
   const router = useRouter()
@@ -63,20 +63,6 @@ export function Sidebar() {
         <Text variant="bodyMd" color="textMuted">
           Search notes…
         </Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.navigate('/add-material' as Href)}
-        style={({ pressed }) => [
-          styles.add,
-          {
-            backgroundColor: pressed ? colors.bgSubtle : colors.bgSurface,
-            borderColor: colors.borderStrong,
-          },
-        ]}
-      >
-        <Icon name="upload-simple" size={16} />
-        <Text variant="labelMd">Add material</Text>
       </Pressable>
 
       {items.map((i) => {
@@ -139,15 +125,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space[8],
     paddingHorizontal: space[12],
-    borderWidth: 1,
-    borderRadius: radius.md,
-  },
-  add: {
-    height: 38,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space[8],
     borderWidth: 1,
     borderRadius: radius.md,
     marginBottom: space[8],
