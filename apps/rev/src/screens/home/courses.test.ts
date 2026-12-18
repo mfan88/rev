@@ -16,6 +16,7 @@ import {
   packCode,
   spacedCode,
   upcomingFinals,
+  zonedTime,
 } from './courses'
 
 const course = (code: string, term?: string): HomeCourse => ({
@@ -65,6 +66,37 @@ describe('finalEndsAt and isFinalPast', () => {
     expect(isFinalPast(f, new Date(2026, 11, 19, 11, 59))).toBe(false)
     expect(isFinalPast(f, new Date(2026, 11, 19, 12, 0))).toBe(true)
     expect(isFinalPast({ ...f, done: true }, dec16)).toBe(true)
+  })
+})
+
+describe('Toronto exam times on another clock', () => {
+  const finals = { X: { date: '2026-12-20', time: '21:00', room: 'R1' } }
+  const inZone = (zone: string, fn: () => void) => {
+    const was = process.env.TZ
+    process.env.TZ = zone
+    try {
+      fn()
+    } finally {
+      process.env.TZ = was
+    }
+  }
+  it('reads dates and times as Toronto wall time, across daylight saving', () => {
+    expect(zonedTime('2026-12-19', '09:00').toISOString()).toBe('2026-12-19T14:00:00.000Z')
+    expect(zonedTime('2026-07-01', '09:00').toISOString()).toBe('2026-07-01T13:00:00.000Z')
+    expect(finalEndsAt({ date: '2026-12-19' }).toISOString()).toBe('2026-12-20T05:00:00.000Z')
+  })
+  it("shows the start on the device's clock, moving the day when it crosses midnight", () => {
+    inZone('UTC', () => {
+      expect(finalLabel('X', finals)).toBe('Final · Mon, Dec 21 · 2:00 AM · R1')
+      expect(daysToFinal('X', new Date('2026-12-20T12:00:00Z'), finals)).toBe(1)
+    })
+  })
+  it('ends at the same moment wherever the device is', () => {
+    inZone('Asia/Tokyo', () => {
+      const f = { date: '2026-12-19', time: '09:00' }
+      expect(isFinalPast(f, new Date('2026-12-19T16:59:00Z'))).toBe(false)
+      expect(isFinalPast(f, new Date('2026-12-19T17:00:00Z'))).toBe(true)
+    })
   })
 })
 

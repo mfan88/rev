@@ -25,7 +25,8 @@ export const COURSE_LOOK: Record<string, Look> = {
 const FALLBACK: Omit<Look, 'short'> = { icon: 'book-open-text', tone: 'neutral' }
 
 /**
- * Final exam dates that are known, as local dates (YYYY-MM-DD) with an optional time (HH:MM).
+ * Final exam dates that are known, as dates (YYYY-MM-DD) with an optional start time (HH:MM), both
+ * in `EXAM_TIME_ZONE` (Toronto).
  * Add a course here when its final is scheduled; courses without one are grouped by term. Set
  * `done` once it is written, so it leaves the countdown even on the day.
  */
@@ -79,33 +80,79 @@ export function lookOf(c: Pick<CourseSummary, 'code' | 'title'>): Look {
   return COURSE_LOOK[c.code] ?? { short: c.title, ...FALLBACK }
 }
 
-/** Midnight local time of a YYYY-MM-DD date. */
-const dayOf = (ymd: string) => {
+/**
+ * The time zone exam dates and times are written in. Finals are shown on the device's own clock,
+ * so in another zone "9:00 AM" becomes that zone's time for the same moment.
+ */
+export const EXAM_TIME_ZONE = 'America/Toronto'
+
+const ymdParts = (ymd: string) => {
   const [y, m, d] = ymd.split('-').map(Number)
-  return new Date(y ?? 0, (m ?? 1) - 1, d ?? 1)
+  return [y ?? 0, m ?? 1, d ?? 1] as const
+}
+
+/** Midnight on the device's clock of a YYYY-MM-DD date. */
+const dayOf = (ymd: string) => {
+  const [y, m, d] = ymdParts(ymd)
+  return new Date(y, m - 1, d)
 }
 const startOfDay = (t: Date) => new Date(t.getFullYear(), t.getMonth(), t.getDate())
+
+/**
+ * How far `zone`'s wall clock is ahead of UTC at `at`, in ms. Falls back to the device's own offset
+ * if this engine's Intl cannot do time zones, which is right whenever the device is in Toronto.
+ */
+function zoneOffset(at: number, zone: string): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      hour12: false,
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    }).formatToParts(new Date(at))
+    const n = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? Number.NaN)
+    const wall = Date.UTC(
+      n('year'),
+      n('month') - 1,
+      n('day'),
+      n('hour') % 24,
+      n('minute'),
+      n('second'),
+    )
+    if (Number.isFinite(wall)) return wall - Math.floor(at / 1000) * 1000
+  } catch {}
+  return -new Date(at).getTimezoneOffset() * 60_000
+}
+
+/** The moment `zone`'s wall clock reads `ymd` at `hh:mm` (handles daylight saving changes). */
+export function zonedTime(ymd: string, hm = '00:00', zone = EXAM_TIME_ZONE): Date {
+  const [y, m, d] = ymdParts(ymd)
+  const [h, mi] = hm.split(':').map(Number)
+  const wall = Date.UTC(y, m - 1, d, h ?? 0, mi ?? 0)
+  let at = wall - zoneOffset(wall, zone)
+  at = wall - zoneOffset(at, zone)
+  return new Date(at)
+}
 
 /** How long a final with a known start time runs before it counts as over. */
 export const FINAL_HOURS = 3
 
+/** When a final starts: its date and time in `EXAM_TIME_ZONE` (midnight there when no time). */
+export const finalStartsAt = (f: Final) => zonedTime(f.date, f.time)
+
 /**
- * When a final is over, in local time: its start time plus `FINAL_HOURS`, or the end of its day
- * (next midnight) when only the date is known.
+ * When a final is over: its start time plus `FINAL_HOURS`, or the end of its day in
+ * `EXAM_TIME_ZONE` when only the date is known.
  */
 export function finalEndsAt(f: Final): Date {
-  const day = dayOf(f.date)
-  if (f.time) {
-    const [h, m] = f.time.split(':').map(Number)
-    return new Date(
-      day.getFullYear(),
-      day.getMonth(),
-      day.getDate(),
-      (h ?? 0) + FINAL_HOURS,
-      m ?? 0,
-    )
-  }
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)
+  if (f.time) return new Date(finalStartsAt(f).getTime() + FINAL_HOURS * 3_600_000)
+  const [y, m, d] = ymdParts(f.date)
+  const next = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)
+  return zonedTime(next)
 }
 
 /** True once the final is written or its end time has passed on this device's clock. */
@@ -122,7 +169,7 @@ export function upcomingFinals(finals: Finals, now: Date): Finals {
 
 /**
  * Milliseconds until what `upcomingFinals` and `daysToFinal` show next changes: the soonest end
- * of an upcoming final, or the next local midnight ("Final tomorrow" becomes "Final today").
+ * of an upcoming final, or the device's next midnight ("Final tomorrow" becomes "Final today").
  */
 export function msToNextFinalsChange(finals: Finals, now: Date): number {
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
@@ -135,27 +182,27 @@ export function msToNextFinalsChange(finals: Finals, now: Date): number {
   return Math.max(0, next - now.getTime())
 }
 
+/**
+ * The final's day on the device's calendar: the day its start falls on there when the time is
+ * known, else the written date.
+ */
+const finalDay = (f: Final) => (f.time ? startOfDay(finalStartsAt(f)) : dayOf(f.date))
+
 /** Days from today to the final: 0 = today, -1 = over (written or past its end), null = unknown. */
 export function daysToFinal(code: string, now: Date, finals: Finals = FINALS): number | null {
   const f = finals[code]
   if (!f) return null
   if (isFinalPast(f, now)) return -1
-  return Math.round((dayOf(f.date).getTime() - startOfDay(now).getTime()) / 86_400_000)
+  return Math.round((finalDay(f).getTime() - startOfDay(now).getTime()) / 86_400_000)
 }
 
-/** "9:00 AM · UCC 61", or null when neither is known. */
+/** "9:00 AM · UCC 61" (the start on the device's clock), or null when neither is known. */
 export function finalWhere(code: string, finals: Finals = FINALS): string | null {
   const f = finals[code]
   if (!f) return null
   const parts: string[] = []
   if (f.time) {
-    const [h, m] = f.time.split(':').map(Number)
-    parts.push(
-      new Date(2000, 0, 1, h, m).toLocaleTimeString('en-US', {
-        hour: 'numeric',
-        minute: '2-digit',
-      }),
-    )
+    parts.push(finalStartsAt(f).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))
   }
   if (f.room) parts.push(f.room)
   return parts.length ? parts.join(' · ') : null
@@ -165,7 +212,7 @@ export function finalWhere(code: string, finals: Finals = FINALS): string | null
 export function finalLabel(code: string, finals: Finals = FINALS): string | null {
   const f = finals[code]
   if (!f) return null
-  const day = dayOf(f.date).toLocaleDateString('en-US', {
+  const day = finalDay(f).toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
