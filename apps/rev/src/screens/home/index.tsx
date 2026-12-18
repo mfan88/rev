@@ -119,16 +119,19 @@ export function Home() {
 
   return (
     <Screen
+      // On the Mac the sidebar has the wordmark and Grades, so Home has no header there.
       header={
-        <View style={styles.top}>
-          <Wordmark />
-          <IconButton
-            kind="surface"
-            icon="chart-bar"
-            label="Grades"
-            onPress={() => router.push('/grades')}
-          />
-        </View>
+        !wide && (
+          <View style={styles.top}>
+            <Wordmark />
+            <IconButton
+              kind="surface"
+              icon="chart-bar"
+              label="Grades"
+              onPress={() => router.push('/grades')}
+            />
+          </View>
+        )
       }
       // The Mac has search (⌘K, sidebar) and the assistant panel instead of floating buttons.
       overlay={
@@ -149,7 +152,7 @@ export function Home() {
           </>
         )
       }
-      contentStyle={styles.content}
+      contentStyle={wide ? styles.contentWide : styles.content}
     >
       <View style={styles.greeting}>
         <Text color="textSecondary">
@@ -221,6 +224,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[20],
   },
   content: { paddingBottom: 120 },
+  // No header on the Mac: give the greeting the room the header used to.
+  contentWide: { paddingTop: space[24], paddingBottom: 40 },
   greeting: {
     paddingHorizontal: space[20],
     paddingTop: space[8],
