@@ -40,6 +40,10 @@ jobs:
       platform: ios
       profile: preview
       fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      # With `policy: fingerprint` the runtime version is the fingerprint hash. Matching on it too
+      # skips builds made before that policy (runtime 1.0.0), which share the fingerprint but
+      # would never load an update published for this runtime.
+      runtime_version: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
       wait_for_in_progress: true
 
   update:
