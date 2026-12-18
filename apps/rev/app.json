@@ -69,7 +69,7 @@
     },
     "owner": "marcuscmfan",
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
     },
     "updates": {
       "url": "https://u.expo.dev/1ae14915-80a6-449e-83c2-7d674845ff10"

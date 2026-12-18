@@ -1,0 +1,62 @@
+# Ships every merge to main to the iPhone without anyone running eas-cli by hand.
+#
+# The runtime version is the project fingerprint (app.json `runtimeVersion.policy: fingerprint`),
+# which changes whenever something native changes: the app icon or splash, a plugin, a native
+# dependency, the Expo SDK. So:
+#   - a preview build with this fingerprint already exists -> publish an OTA update to the
+#     `preview` channel; installed builds pick it up on the next cold launch.
+#   - no build has this fingerprint yet -> make a new preview (ad hoc) build. It embeds the new JS,
+#     so no update is needed; install it from the EAS build page.
+#
+# Runs on EAS Workflows. Needs the Expo project linked to mfan88/rev with base directory
+# `apps/rev` (expo.dev > project > Settings > GitHub). See apps/rev/README.md.
+name: iPhone release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/rev/**
+      - packages/**
+      - pnpm-lock.yaml
+      - "!**/*.md"
+  workflow_dispatch: {}
+
+concurrency:
+  group: iphone-release
+  cancel_in_progress: false
+
+jobs:
+  fingerprint:
+    name: Fingerprint
+    type: fingerprint
+    environment: preview
+
+  get_build:
+    name: Find a build with this fingerprint
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: ios
+      profile: preview
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  update:
+    name: Publish OTA update (preview)
+    needs: [get_build]
+    if: ${{ needs.get_build.outputs.build_id }}
+    type: update
+    environment: preview
+    params:
+      platform: ios
+      channel: preview
+
+  build:
+    name: Native build (preview)
+    needs: [get_build]
+    if: ${{ !needs.get_build.outputs.build_id }}
+    type: build
+    params:
+      platform: ios
+      profile: preview
