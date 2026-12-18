@@ -2460,7 +2460,7 @@ dependencies = [
 
 [[package]]
 name = "rev-desktop"
-version = "0.1.14"
+version = "0.1.15"
 dependencies = [
  "keyring",
  "serde",
