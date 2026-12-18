@@ -21,7 +21,7 @@ type Item = { label: string; icon: IconName; href: string; exact?: boolean }
 /**
  * Desktop sidebar: the wordmark on top, search, navigation and the course list, and the
  * collapse toggle in the footer. With `rail` it folds to a 60-px column
- * of icons (course rows become a color dot over the course number), each with a hover tooltip.
+ * of icons, each with a hover tooltip, and the course list is hidden.
  */
 export function Sidebar({ rail = false }: { rail?: boolean }) {
   const { colors } = useTheme()
@@ -116,49 +116,36 @@ export function Sidebar({ rail = false }: { rail?: boolean }) {
           )
         })}
 
-        {rail ? (
-          <View style={[styles.railDivider, { backgroundColor: colors.borderDefault }]} />
-        ) : (
+        {!rail && (
           <Text variant="labelXs" color="textMuted" style={styles.heading}>
             COURSES
           </Text>
         )}
-        {courses.data?.courses.map((c) => {
-          const on = c.code === code
-          return (
-            <Pressable
-              key={c.code}
-              ref={rail ? tooltip(`${spacedCode(c.code)} · ${c.title}`) : undefined}
-              accessibilityRole="link"
-              accessibilityLabel={`${spacedCode(c.code)} ${c.title}`}
-              accessibilityState={{ selected: on }}
-              onPress={() => router.navigate(`/course/${c.code}` as Href)}
-              style={({ pressed }) => [
-                rail ? styles.railCourse : [styles.row, styles.course],
-                (on || pressed) && { backgroundColor: on ? colors.bgSelected : colors.bgSubtle },
-              ]}
-            >
-              <View
-                style={[
-                  rail ? styles.railDot : styles.dot,
-                  { backgroundColor: colors[tones[lookOf(c).tone].solid] },
+        {!rail &&
+          courses.data?.courses.map((c) => {
+            const on = c.code === code
+            return (
+              <Pressable
+                key={c.code}
+                accessibilityRole="link"
+                accessibilityState={{ selected: on }}
+                onPress={() => router.navigate(`/course/${c.code}` as Href)}
+                style={({ pressed }) => [
+                  styles.row,
+                  styles.course,
+                  (on || pressed) && { backgroundColor: on ? colors.bgSelected : colors.bgSubtle },
                 ]}
-              />
-              {rail ? (
-                <Text variant="codeSm" color={on ? 'textPrimary' : 'textSecondary'}>
-                  {c.code.replace(/^[A-Z]+/, '')}
-                </Text>
-              ) : (
+              >
+                <View
+                  style={[styles.dot, { backgroundColor: colors[tones[lookOf(c).tone].solid] }]}
+                />
                 <Text variant="codeSm">{spacedCode(c.code)}</Text>
-              )}
-              {!rail && (
                 <Text variant="bodySm" color="textMuted" numberOfLines={1} style={styles.title}>
                   {c.title}
                 </Text>
-              )}
-            </Pressable>
-          )
-        })}
+              </Pressable>
+            )
+          })}
       </ScrollView>
       <View
         style={[styles.footer, rail && styles.footerRail, { borderTopColor: colors.borderDefault }]}
@@ -221,14 +208,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   railSearch: { borderWidth: 1, marginBottom: space[8] },
-  railDivider: { width: 24, height: 1, marginVertical: space[12] },
-  railCourse: {
-    width: 44,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-    borderRadius: radius.md,
-  },
-  railDot: { width: 6, height: 6, borderRadius: radius.full },
 })
