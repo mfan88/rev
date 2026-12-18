@@ -21,6 +21,8 @@ type Props = {
   tutorMode: boolean
   onToggleTutor: () => void
   onAttach: () => void
+  /** When set, a lightbulb button brings back the hidden suggestions card. */
+  onShowSuggestions?: () => void
   /** Set to a function that focuses the field and puts the cursor at the end. */
   focusRef: RefObject<(() => void) | undefined>
 }
@@ -110,6 +112,16 @@ export function PanelComposer(p: Props) {
           </Text>
         </Pressable>
         <View style={styles.spacer} />
+        {p.onShowSuggestions && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Show suggestions"
+            onPress={p.onShowSuggestions}
+            style={({ pressed }) => [styles.icon, pressed && { backgroundColor: colors.bgSubtle }]}
+          >
+            <Icon name="lightbulb" size={18} color="textSecondary" />
+          </Pressable>
+        )}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Send"
