@@ -106,10 +106,9 @@ export function Home() {
     return index.courses.map((c, i) => ({ ...c, term: manifests[i]?.term, manifest: manifests[i] }))
     // A completed sync may have brought new courses: read again.
   }, [client, content.synced])
-  const now = useMemo(() => new Date(), [])
+  const { finals, now } = useFinals()
   const mastery = useMastery(data.data ?? [], now)
   const courses = data.data ?? []
-  const finals = useFinals()
   const sections = useMemo(
     () => groupCourses(courses, pins, now, finals),
     [courses, pins, now, finals],

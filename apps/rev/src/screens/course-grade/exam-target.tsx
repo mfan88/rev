@@ -77,7 +77,7 @@ export function ExamAndTarget({ course }: { course: Course }) {
     </Text>
   )
   const about =
-    "The exam shows in Home's countdown on every device. Leave the date empty if there is no final."
+    "Enter the date and time in Toronto time; each device shows it on its own clock. The exam shows in Home's countdown on every device. Leave the date empty if there is no final."
 
   return (
     <View
@@ -141,7 +141,7 @@ export function ExamAndTarget({ course }: { course: Course }) {
             placeholder="HH:MM"
             autoCorrect={false}
             keyboardType="numbers-and-punctuation"
-            accessibilityLabel="Exam start time, 24-hour"
+            accessibilityLabel="Exam start time, 24-hour, Toronto time"
           />
         </Labeled>
         <Labeled label="Room" wide={wide}>
