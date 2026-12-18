@@ -116,7 +116,7 @@ export function AssistantPanelBody() {
     }
   }
 
-  const rows = activity(courses, code, now)
+  const rows = activity(courses, code)
   const steps = nextSteps(course, manifest.data ?? undefined)
   const last = state.messages[state.messages.length - 1]
 

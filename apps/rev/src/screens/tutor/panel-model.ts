@@ -50,35 +50,21 @@ const stub = (code: string): CourseSummary => ({
 })
 
 /**
- * What the study material looks like right now. In a course: when it was last updated and what is
- * ready to study. Elsewhere: the three most recently updated courses.
+ * What is ready to study in the open course: practice, flashcards and, when there is room, mock
+ * exams. Nothing outside a course. Pack updates ("Updated · 4 hours ago") live in Settings → Logs.
  */
-export function activity(
-  courses: CourseSummary[],
-  code: string | undefined,
-  now: number,
-): Activity[] {
-  if (!code)
-    return [...courses]
-      .sort(byUpdated)
-      .slice(0, 3)
-      .map((c) => ({
-        icon: 'pencil-simple',
-        verb: 'Updated',
-        target: `${spacedCode(c.code)} · ${ago(Date.parse(c.updated), now)}`,
-      }))
+export function activity(courses: CourseSummary[], code: string | undefined): Activity[] {
+  if (!code) return []
   const c = courses.find((x) => x.code === code)
   if (!c) return []
-  const rows: Activity[] = [
-    { icon: 'pencil-simple', verb: 'Updated', target: ago(Date.parse(c.updated), now) },
-  ]
+  const rows: Activity[] = []
   const { practice, cards, exams, banks = 0 } = c.counts
   if (practice)
     rows.push({ icon: 'list-checks', verb: 'Ready', target: plural(practice, 'question') })
   if (cards) rows.push({ icon: 'cards', verb: 'Ready', target: plural(cards, 'flashcard') })
   if (exams + banks && rows.length < 3)
     rows.push({ icon: 'timer', verb: 'Ready', target: plural(exams + banks, 'mock exam') })
-  return rows.slice(0, 3)
+  return rows
 }
 
 /** "A, B or C" from the first three chapter titles. */

@@ -31,6 +31,7 @@ import { ExamIcon } from 'phosphor-react-native/src/icons/Exam'
 import { FireIcon } from 'phosphor-react-native/src/icons/Fire'
 import { FlagIcon } from 'phosphor-react-native/src/icons/Flag'
 import { FunctionIcon } from 'phosphor-react-native/src/icons/Function'
+import { GearSixIcon } from 'phosphor-react-native/src/icons/GearSix'
 import { GlobeIcon } from 'phosphor-react-native/src/icons/Globe'
 import { GraduationCapIcon } from 'phosphor-react-native/src/icons/GraduationCap'
 import { HouseIcon } from 'phosphor-react-native/src/icons/House'
@@ -84,6 +85,7 @@ const icons = {
   fire: FireIcon,
   flag: FlagIcon,
   function: FunctionIcon,
+  gear: GearSixIcon,
   globe: GlobeIcon,
   'graduation-cap': GraduationCapIcon,
   house: HouseIcon,

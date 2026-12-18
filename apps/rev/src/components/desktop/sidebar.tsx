@@ -37,6 +37,7 @@ export function Sidebar() {
       : [{ label: 'Home', icon: 'house', href: '/', exact: true } as Item]),
     { label: 'Grades', icon: 'percent', href: '/grades' },
     { label: 'Pack jobs', icon: 'clock', href: '/jobs' },
+    { label: 'Settings', icon: 'gear', href: '/settings' },
   ]
   const active = (i: Item) =>
     i.exact || i.href === '/' ? pathname === i.href : pathname.startsWith(i.href)
