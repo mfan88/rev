@@ -11,11 +11,13 @@ import { Badge, Button, Html, Icon, Text } from '@/components'
 import { useTheme } from '@/hooks/use-theme'
 import { useClient } from '@/lib/session-context'
 import { radius, space, type Tone } from '@/theme/tokens'
-import { type Picked, photoBlob } from '../upload'
+import { PhotoGoneError, type Picked, photoBlob, rememberPhoto } from '../upload'
 
 const MAX_UPLOAD = 15 * 1024 * 1024
 
 export function gradeError(e: unknown): string {
+  if (e instanceof PhotoGoneError)
+    return "This photo isn't available any more. Choose it again, then grade."
   if (e instanceof ApiError) {
     if (e.status === 413) return 'The photo is too large (max 15 MB).'
     if (e.status === 502) return 'The grader did not answer. Try again.'
@@ -68,6 +70,7 @@ export function DiagramQuestion({
     const a = res.canceled ? undefined : res.assets[0]
     if (!a) return
     if (a.fileSize && a.fileSize > MAX_UPLOAD) return setError(gradeError(new ApiError(413, '')))
+    rememberPhoto(a)
     setPicked(a)
     onChange({ uri: a.uri })
   }
