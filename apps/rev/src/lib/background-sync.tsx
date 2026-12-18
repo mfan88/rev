@@ -2,12 +2,13 @@
  * Keeps a paired device in step without any screen asking. On launch (right after pairing too)
  * and on every reconnect (`reconnect.ts`) it syncs the offline copy of the course packs and review
  * progress (the progress queue lives in `progress.ts`; grades sync in `GradesProvider` on the same
- * signal). While the last sync failed it retries on a backoff, 30 s doubling to 5 min.
+ * signal), and logs republished packs for Settings → Logs (`pack-log.ts`). While the last sync failed it retries on a backoff, 30 s doubling to 5 min.
  */
 import type { Client } from '@review/api'
 import { useEffect } from 'react'
 import { nextRetry } from './background-sync-retry'
-import { syncContent } from './packs'
+import { recordPackUpdates } from './pack-log'
+import { loadIndex, syncContent } from './packs'
 import { progress } from './progress'
 import { notifyReconnect, onReconnect, watchReconnect } from './reconnect'
 
@@ -27,6 +28,10 @@ export function BackgroundSync({ client }: { client: Client }) {
       )
       if (!live) return
       if (ok) {
+        // Note any pack the server republished, for Settings → Logs.
+        void loadIndex(client)
+          .then((i) => recordPackUpdates(i.courses))
+          .catch(() => undefined)
         // Back after a failure: let the other stores catch up too.
         if (retry !== null) {
           retry = null

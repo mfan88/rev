@@ -60,29 +60,20 @@ describe('panelCourse', () => {
 })
 
 describe('activity', () => {
-  it('lists what is ready in the open course', () => {
-    expect(activity(courses, 'SE3309', NOW)).toEqual([
-      { icon: 'pencil-simple', verb: 'Updated', target: '4 minutes ago' },
+  it('lists what is ready in the open course, without pack updates', () => {
+    expect(activity(courses, 'SE3309')).toEqual([
       { icon: 'list-checks', verb: 'Ready', target: '40 questions' },
       { icon: 'cards', verb: 'Ready', target: '12 flashcards' },
+      { icon: 'timer', verb: 'Ready', target: '2 mock exams' },
     ])
   })
-  it('lists the three most recently updated courses elsewhere', () => {
-    expect(activity(courses, undefined, NOW).map((a) => a.target)).toEqual([
-      'SE 3309 · 4 minutes ago',
-      'CS 2210 · yesterday',
-      'SE 3352 · 2 days ago',
-    ])
+  it('shows nothing outside a course', () => {
+    expect(activity(courses, undefined)).toEqual([])
   })
-  it('shows mock exams when there is room, and nothing for an unknown course', () => {
-    expect(activity(courses, 'SE3352', NOW)).toHaveLength(1)
+  it('shows mock exams, and nothing for an unknown course', () => {
     const c = [course('X100', '2026-12-17T11:00:00Z', { exams: 1 })]
-    expect(activity(c, 'X100', NOW)[1]).toEqual({
-      icon: 'timer',
-      verb: 'Ready',
-      target: '1 mock exam',
-    })
-    expect(activity(courses, 'NOPE', NOW)).toEqual([])
+    expect(activity(c, 'X100')).toEqual([{ icon: 'timer', verb: 'Ready', target: '1 mock exam' }])
+    expect(activity(courses, 'NOPE')).toEqual([])
   })
 })
 
