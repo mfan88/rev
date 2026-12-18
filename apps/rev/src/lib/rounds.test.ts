@@ -14,6 +14,7 @@ import {
   shuffled,
   startMastery,
   struggled,
+  turnKey,
 } from './rounds'
 
 const ids = ['a', 'b', 'c', 'd', 'e']
@@ -43,6 +44,20 @@ describe('answerMastery', () => {
     expect(roundDone(s)).toBe(true)
     expect(cleared(s)).toBe(2)
     expect(answerMastery(s, false, 9)).toBe(s)
+  })
+})
+
+describe('turnKey', () => {
+  it('changes when the last question left is missed and comes straight back', () => {
+    const s = answerMastery(answerMastery(startMastery(['a', 'b'], 0), true, 1), false, 2)
+    expect(s.queue).toEqual(['b'])
+    const again = answerMastery(s, false, 3)
+    expect(again.queue).toEqual(['b'])
+    expect(turnKey(again)).not.toBe(turnKey(s))
+  })
+  it('changes on every move through the queue', () => {
+    const s = startMastery(['a', 'b'], 0)
+    expect(turnKey(answerMastery(s, true, 1))).not.toBe(turnKey(s))
   })
 })
 

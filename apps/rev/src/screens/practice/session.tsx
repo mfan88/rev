@@ -22,6 +22,7 @@ import {
   shuffled,
   startMastery,
   struggled,
+  turnKey,
 } from '@/lib/rounds'
 import { useClient } from '@/lib/session-context'
 import { useRequest } from '@/lib/use-request'
@@ -233,7 +234,7 @@ function Round({
   const position = `Question ${done + 1} of ${total} · ${done} cleared`
   return (
     <Asking
-      key={`${state.round}:${id}:${state.queue.length}`}
+      key={turnKey(state)}
       code={code}
       info={info}
       header={header}
