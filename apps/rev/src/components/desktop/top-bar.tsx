@@ -29,7 +29,7 @@ const dragRegion = { dataSet: { tauriDragRegion: '' } } as unknown as ViewProps
 const TRAFFIC_LIGHT_INSET = 96
 
 /**
- * Desktop top bar: wordmark, course and sidebar toggle on the left, the mode switch, then the mock
+ * Desktop top bar: the course on the left, the mode switch, then the mock
  * exam button and the assistant toggle on the right.
  */
 export function TopBar() {
@@ -38,7 +38,7 @@ export function TopBar() {
   const pathname = usePathname()
   const { code } = useGlobalSearchParams<{ code?: string }>()
   const { full } = useLayout()
-  const { assistantOpen, toggleAssistant, sidebarOpen, toggleSidebar } = useShell()
+  const { assistantOpen, toggleAssistant } = useShell()
 
   const base = code ? `/course/${code}` : ''
   const mode: Mode = pathname.startsWith(`${base}/exam`)
@@ -57,19 +57,7 @@ export function TopBar() {
       ]}
     >
       <View style={[styles.left, inTauri && { paddingLeft: TRAFFIC_LIGHT_INSET }]}>
-        <Text variant="wordmark" style={styles.wordmark}>
-          rev
-        </Text>
         {code && <Text variant="bodyMdStrong">{spacedCode(code)}</Text>}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-          accessibilityState={{ expanded: sidebarOpen }}
-          onPress={toggleSidebar}
-          style={({ pressed }) => [styles.toggle, pressed && { backgroundColor: colors.bgSubtle }]}
-        >
-          <Icon name="sidebar-simple" size={20} color="textSecondary" />
-        </Pressable>
       </View>
       <View style={styles.middle}>
         {code && (
@@ -127,7 +115,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[16],
     gap: space[12],
   },
-  wordmark: { fontSize: 22, lineHeight: 26 },
   toggle: {
     width: 34,
     height: 34,
