@@ -8,19 +8,28 @@ import { lookOf, spacedCode } from '@/screens/home/courses'
 import { radius, space, tones } from '@/theme/tokens'
 import { Icon, type IconName } from '../icon'
 import { Text } from '../text'
+import { useShell } from './shell-state'
+import { tooltip } from './tooltip'
 
 /** The sidebar's width when open. */
 export const SIDEBAR_WIDTH = 256
+/** Its width when collapsed to an icon rail. */
+export const RAIL_WIDTH = 60
 
 type Item = { label: string; icon: IconName; href: string; exact?: boolean }
 
-/** Desktop sidebar: search, navigation and the course list. */
-export function Sidebar() {
+/**
+ * Desktop sidebar: the wordmark on top, search, navigation and the course list, and the
+ * collapse toggle in the footer. With `rail` it folds to a 60-px column
+ * of icons, each with a hover tooltip, and the course list is hidden.
+ */
+export function Sidebar({ rail = false }: { rail?: boolean }) {
   const { colors } = useTheme()
   const router = useRouter()
   const pathname = usePathname()
   const { code } = useGlobalSearchParams<{ code?: string }>()
   const client = useClient()
+  const { toggleSidebar } = useShell()
   const courses = useRequest((_signal) => loadIndex(client), [client])
 
   const base = code ? `/course/${code}` : ''
@@ -43,81 +52,135 @@ export function Sidebar() {
     i.exact || i.href === '/' ? pathname === i.href : pathname.startsWith(i.href)
 
   return (
-    <ScrollView
+    <View
       style={[
-        styles.root,
+        rail ? styles.rail : styles.root,
         { backgroundColor: colors.bgCanvas, borderRightColor: colors.borderDefault },
       ]}
-      contentContainerStyle={styles.content}
     >
-      <Pressable
-        accessibilityRole="search"
-        accessibilityLabel="Search notes"
-        onPress={() => router.navigate('/search')}
-        style={[
-          styles.field,
-          { backgroundColor: colors.bgSurface, borderColor: colors.borderDefault },
-        ]}
-      >
-        <Icon name="magnifying-glass" size={16} color="textMuted" />
-        <Text variant="bodyMd" color="textMuted">
-          Search notes…
+      <View style={styles.brand}>
+        <Text variant="wordmark" style={rail ? styles.wordmarkRail : styles.wordmark}>
+          rev
         </Text>
-      </Pressable>
-
-      {items.map((i) => {
-        const on = active(i)
-        return (
-          <Pressable
-            key={i.label}
-            accessibilityRole="link"
-            accessibilityState={{ selected: on }}
-            onPress={() => router.navigate(i.href as Href)}
-            style={({ pressed }) => [
-              styles.row,
-              styles.nav,
-              (on || pressed) && { backgroundColor: on ? colors.bgSelected : colors.bgSubtle },
-            ]}
-          >
-            <Icon name={i.icon} size={18} color={on ? 'textPrimary' : 'textSecondary'} />
-            <Text variant="bodyMd" color={on ? 'textPrimary' : 'textSecondary'}>
-              {i.label}
+      </View>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.content, rail && styles.railContent]}
+      >
+        <Pressable
+          ref={tooltip('Search notes (⌘K)')}
+          accessibilityRole="search"
+          accessibilityLabel="Search notes"
+          onPress={() => router.navigate('/search')}
+          style={[
+            rail ? styles.railButton : styles.field,
+            rail && styles.railSearch,
+            { backgroundColor: colors.bgSurface, borderColor: colors.borderDefault },
+          ]}
+        >
+          <Icon name="magnifying-glass" size={16} color="textMuted" />
+          {!rail && (
+            <Text variant="bodyMd" color="textMuted" style={styles.title}>
+              Search notes…
             </Text>
-          </Pressable>
-        )
-      })}
-
-      <Text variant="labelXs" color="textMuted" style={styles.heading}>
-        COURSES
-      </Text>
-      {courses.data?.courses.map((c) => {
-        const on = c.code === code
-        return (
-          <Pressable
-            key={c.code}
-            accessibilityRole="link"
-            accessibilityState={{ selected: on }}
-            onPress={() => router.navigate(`/course/${c.code}` as Href)}
-            style={({ pressed }) => [
-              styles.row,
-              styles.course,
-              (on || pressed) && { backgroundColor: on ? colors.bgSelected : colors.bgSubtle },
-            ]}
-          >
-            <View style={[styles.dot, { backgroundColor: colors[tones[lookOf(c).tone].solid] }]} />
-            <Text variant="codeSm">{spacedCode(c.code)}</Text>
-            <Text variant="bodySm" color="textMuted" numberOfLines={1} style={styles.title}>
-              {c.title}
+          )}
+          {!rail && (
+            <Text variant="labelSm" color="textMuted">
+              ⌘K
             </Text>
-          </Pressable>
-        )
-      })}
-    </ScrollView>
+          )}
+        </Pressable>
+
+        {items.map((i) => {
+          const on = active(i)
+          return (
+            <Pressable
+              key={i.label}
+              ref={rail ? tooltip(i.label) : undefined}
+              accessibilityRole="link"
+              accessibilityLabel={i.label}
+              accessibilityState={{ selected: on }}
+              onPress={() => router.navigate(i.href as Href)}
+              style={({ pressed }) => [
+                rail ? styles.railButton : [styles.row, styles.nav],
+                (on || pressed) && { backgroundColor: on ? colors.bgSelected : colors.bgSubtle },
+              ]}
+            >
+              <Icon name={i.icon} size={18} color={on ? 'textPrimary' : 'textSecondary'} />
+              {!rail && (
+                <Text variant="bodyMd" color={on ? 'textPrimary' : 'textSecondary'}>
+                  {i.label}
+                </Text>
+              )}
+            </Pressable>
+          )
+        })}
+
+        {!rail && (
+          <Text variant="labelXs" color="textMuted" style={styles.heading}>
+            COURSES
+          </Text>
+        )}
+        {!rail &&
+          courses.data?.courses.map((c) => {
+            const on = c.code === code
+            return (
+              <Pressable
+                key={c.code}
+                accessibilityRole="link"
+                accessibilityState={{ selected: on }}
+                onPress={() => router.navigate(`/course/${c.code}` as Href)}
+                style={({ pressed }) => [
+                  styles.row,
+                  styles.course,
+                  (on || pressed) && { backgroundColor: on ? colors.bgSelected : colors.bgSubtle },
+                ]}
+              >
+                <View
+                  style={[styles.dot, { backgroundColor: colors[tones[lookOf(c).tone].solid] }]}
+                />
+                <Text variant="codeSm">{spacedCode(c.code)}</Text>
+                <Text variant="bodySm" color="textMuted" numberOfLines={1} style={styles.title}>
+                  {c.title}
+                </Text>
+              </Pressable>
+            )
+          })}
+      </ScrollView>
+      <View
+        style={[styles.footer, rail && styles.footerRail, { borderTopColor: colors.borderDefault }]}
+      >
+        <Pressable
+          ref={tooltip(rail ? 'Expand sidebar' : 'Collapse sidebar')}
+          accessibilityRole="button"
+          accessibilityLabel={rail ? 'Expand sidebar' : 'Collapse sidebar'}
+          accessibilityState={{ expanded: !rail }}
+          onPress={toggleSidebar}
+          style={({ pressed }) => [
+            styles.railButton,
+            pressed && { backgroundColor: colors.bgSubtle },
+          ]}
+        >
+          <Icon name="sidebar-simple" size={20} color="textSecondary" />
+        </Pressable>
+      </View>
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
   root: { width: SIDEBAR_WIDTH, flexGrow: 0, borderRightWidth: 1 },
+  scroll: { flex: 1 },
+  brand: { height: 52, alignItems: 'center', justifyContent: 'center' },
+  wordmark: { fontSize: 22, lineHeight: 26 },
+  wordmarkRail: { fontSize: 18, lineHeight: 22 },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: space[12],
+    borderTopWidth: 1,
+  },
+  footerRail: { justifyContent: 'center', paddingHorizontal: 0 },
   content: { padding: space[12], gap: space[4] },
   field: {
     height: 38,
@@ -135,4 +198,14 @@ const styles = StyleSheet.create({
   course: { height: 32, gap: 10, borderRadius: radius.md },
   dot: { width: 8, height: 8, borderRadius: radius.full },
   title: { flex: 1 },
+  rail: { width: RAIL_WIDTH, flexGrow: 0, borderRightWidth: 1 },
+  railContent: { alignItems: 'center', paddingHorizontal: 0 },
+  railButton: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+  },
+  railSearch: { borderWidth: 1, marginBottom: space[8] },
 })

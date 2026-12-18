@@ -7,6 +7,7 @@ import { AssistantPanel } from './assistant-panel'
 import { ShellProvider, useShell } from './shell-state'
 import { Sidebar } from './sidebar'
 import { TopBar } from './top-bar'
+import { useSearchShortcut } from './use-search-shortcut'
 
 function Frame({ children, shown, full }: { children: ReactNode; shown: boolean; full: boolean }) {
   const { colors } = useTheme()
@@ -15,7 +16,7 @@ function Frame({ children, shown, full }: { children: ReactNode; shown: boolean;
     <View style={[styles.fill, shown && { backgroundColor: colors.bgCanvas }]}>
       {shown && <TopBar />}
       <View style={[styles.fill, shown && styles.row]}>
-        {shown && sidebarOpen && <Sidebar />}
+        {shown && <Sidebar rail={!sidebarOpen} />}
         <View
           style={[
             styles.fill,
@@ -33,12 +34,14 @@ function Frame({ children, shown, full }: { children: ReactNode; shown: boolean;
 
 /**
  * Wraps every route. On a wide window (paired, not on /welcome) it adds the top bar, the sidebar
- * (left) and the assistant panel (right); the top bar's buttons collapse either one. The wrapper structure is identical otherwise, so the Stack never remounts.
+ * (left) and the assistant panel (right); the top bar's buttons fold the sidebar to an icon rail
+ * and hide the panel. ⌘K opens search from anywhere; Esc closes it. The wrapper structure is identical otherwise, so the Stack never remounts.
  */
 export function AppShell({ children, enabled }: { children: ReactNode; enabled: boolean }) {
   const { wide, full } = useLayout()
   const pathname = usePathname()
   const shown = wide && enabled && pathname !== '/welcome'
+  useSearchShortcut(shown)
   return (
     <ShellProvider>
       <Frame shown={shown} full={full}>

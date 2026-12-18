@@ -15,6 +15,7 @@ import {
   Text,
   Wordmark,
 } from '@/components'
+import { useLayout } from '@/hooks/use-layout'
 import { loadIndex, loadManifest } from '@/lib/packs'
 import { progress } from '@/lib/progress'
 import { useClient } from '@/lib/session-context'
@@ -94,6 +95,7 @@ function useMastery(courses: HomeCourse[], now: Date) {
 }
 
 export function Home() {
+  const { wide } = useLayout()
   const client = useClient()
   const { pins, toggle } = usePins()
   const content = useContentStatus()
@@ -117,34 +119,40 @@ export function Home() {
 
   return (
     <Screen
+      // On the Mac the sidebar has the wordmark and Grades, so Home has no header there.
       header={
-        <View style={styles.top}>
-          <Wordmark />
-          <IconButton
-            kind="surface"
-            icon="chart-bar"
-            label="Grades"
-            onPress={() => router.push('/grades')}
-          />
-        </View>
+        !wide && (
+          <View style={styles.top}>
+            <Wordmark />
+            <IconButton
+              kind="surface"
+              icon="chart-bar"
+              label="Grades"
+              onPress={() => router.push('/grades')}
+            />
+          </View>
+        )
       }
+      // The Mac has search (⌘K, sidebar) and the assistant panel instead of floating buttons.
       overlay={
-        <>
-          <FloatingButton
-            kind="surface"
-            icon="magnifying-glass"
-            label="Search all courses"
-            onPress={() => router.push('/search')}
-          />
-          <FloatingButton
-            label="Ask the tutor"
-            onPress={() =>
-              tutorCourse && router.push({ pathname: '/tutor', params: { course: tutorCourse } })
-            }
-          />
-        </>
+        !wide && (
+          <>
+            <FloatingButton
+              kind="surface"
+              icon="magnifying-glass"
+              label="Search all courses"
+              onPress={() => router.push('/search')}
+            />
+            <FloatingButton
+              label="Ask the tutor"
+              onPress={() =>
+                tutorCourse && router.push({ pathname: '/tutor', params: { course: tutorCourse } })
+              }
+            />
+          </>
+        )
       }
-      contentStyle={styles.content}
+      contentStyle={wide ? styles.contentWide : styles.content}
     >
       <View style={styles.greeting}>
         <Text color="textSecondary">
@@ -216,6 +224,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[20],
   },
   content: { paddingBottom: 120 },
+  // No header on the Mac: give the greeting the room the header used to.
+  contentWide: { paddingTop: space[24], paddingBottom: 40 },
   greeting: {
     paddingHorizontal: space[20],
     paddingTop: space[8],
