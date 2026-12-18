@@ -86,11 +86,60 @@ const dayOf = (ymd: string) => {
 }
 const startOfDay = (t: Date) => new Date(t.getFullYear(), t.getMonth(), t.getDate())
 
-/** Days from today to the final: 0 = today, negative = past, null = unknown. */
+/** How long a final with a known start time runs before it counts as over. */
+export const FINAL_HOURS = 3
+
+/**
+ * When a final is over, in local time: its start time plus `FINAL_HOURS`, or the end of its day
+ * (next midnight) when only the date is known.
+ */
+export function finalEndsAt(f: Final): Date {
+  const day = dayOf(f.date)
+  if (f.time) {
+    const [h, m] = f.time.split(':').map(Number)
+    return new Date(
+      day.getFullYear(),
+      day.getMonth(),
+      day.getDate(),
+      (h ?? 0) + FINAL_HOURS,
+      m ?? 0,
+    )
+  }
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)
+}
+
+/** True once the final is written or its end time has passed on this device's clock. */
+export const isFinalPast = (f: Final, now: Date) =>
+  !!f.done || now.getTime() >= finalEndsAt(f).getTime()
+
+/**
+ * The finals still to come. Past ones are only left out of what is shown: the saved exam on the
+ * grade course (and its grades) stays as it is.
+ */
+export function upcomingFinals(finals: Finals, now: Date): Finals {
+  return Object.fromEntries(Object.entries(finals).filter(([, f]) => !isFinalPast(f, now)))
+}
+
+/**
+ * Milliseconds until what `upcomingFinals` and `daysToFinal` show next changes: the soonest end
+ * of an upcoming final, or the next local midnight ("Final tomorrow" becomes "Final today").
+ */
+export function msToNextFinalsChange(finals: Finals, now: Date): number {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
+  let next = midnight
+  for (const f of Object.values(finals)) {
+    if (f.done) continue
+    const end = finalEndsAt(f).getTime()
+    if (end > now.getTime() && end < next) next = end
+  }
+  return Math.max(0, next - now.getTime())
+}
+
+/** Days from today to the final: 0 = today, -1 = over (written or past its end), null = unknown. */
 export function daysToFinal(code: string, now: Date, finals: Finals = FINALS): number | null {
   const f = finals[code]
   if (!f) return null
-  if (f.done) return -1
+  if (isFinalPast(f, now)) return -1
   return Math.round((dayOf(f.date).getTime() - startOfDay(now).getTime()) / 86_400_000)
 }
 

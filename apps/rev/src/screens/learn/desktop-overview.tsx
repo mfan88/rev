@@ -85,7 +85,7 @@ export function DesktopOverview({ code }: { code: string }) {
   )
   const rows = sorted ? byWeakness(units) : units
 
-  const finals = useFinals()
+  const { finals } = useFinals()
   const gradeCourse = useGradeCourseFor(code)
   const look = lookOf({ code, title: d?.m.title ?? code })
   const final = finalLabel(code, finals)

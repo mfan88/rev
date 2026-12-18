@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import {
   daysToFinal,
+  FINAL_HOURS,
+  finalEndsAt,
   finalLabel,
   finalsFrom,
   finalWhere,
   greetingLine,
   groupCourses,
   type HomeCourse,
+  isFinalPast,
   masteryLabel,
   masteryOf,
+  msToNextFinalsChange,
   packCode,
   spacedCode,
+  upcomingFinals,
 } from './courses'
 
 const course = (code: string, term?: string): HomeCourse => ({
@@ -33,12 +38,63 @@ describe('spacedCode', () => {
 describe('daysToFinal', () => {
   it('counts whole days in local time', () => {
     expect(daysToFinal('SE3310', dec16)).toBe(3)
-    expect(daysToFinal('SE3310', new Date(2026, 11, 19, 23, 59))).toBe(0)
+    expect(daysToFinal('SE3310', new Date(2026, 11, 19, 11, 59))).toBe(0)
     expect(daysToFinal('SE3310', new Date(2026, 11, 20))).toBe(-1)
     expect(daysToFinal('NOPE', dec16)).toBeNull()
   })
   it('treats a written final as past', () => {
     expect(daysToFinal('SE3309', dec16)).toBe(-1)
+  })
+  it('treats a final as past once it has ended that day', () => {
+    // SE3310 starts at 9:00, so it is over at 12:00.
+    expect(daysToFinal('SE3310', new Date(2026, 11, 19, 12, 0))).toBe(-1)
+  })
+})
+
+describe('finalEndsAt and isFinalPast', () => {
+  it('ends FINAL_HOURS after a known start time', () => {
+    expect(finalEndsAt({ date: '2026-12-22', time: '18:15' })).toEqual(
+      new Date(2026, 11, 22, 18 + FINAL_HOURS, 15),
+    )
+  })
+  it('ends at the next midnight when only the date is known', () => {
+    expect(finalEndsAt({ date: '2026-12-31' })).toEqual(new Date(2027, 0, 1))
+  })
+  it('is past after the end, or when written', () => {
+    const f = { date: '2026-12-19', time: '09:00' }
+    expect(isFinalPast(f, new Date(2026, 11, 19, 11, 59))).toBe(false)
+    expect(isFinalPast(f, new Date(2026, 11, 19, 12, 0))).toBe(true)
+    expect(isFinalPast({ ...f, done: true }, dec16)).toBe(true)
+  })
+})
+
+describe('upcomingFinals', () => {
+  it('drops finals that are over and keeps the rest unchanged', () => {
+    const finals = {
+      A: { date: '2026-12-17', time: '09:00', room: 'R1' },
+      B: { date: '2026-12-18' },
+      C: { date: '2026-12-19', time: '09:00', room: 'R2' },
+      D: { date: '2026-12-20', done: true },
+    }
+    const up = upcomingFinals(finals, new Date(2026, 11, 18, 23, 0))
+    expect(up).toEqual({ B: finals.B, C: finals.C })
+    expect(Object.keys(finals)).toEqual(['A', 'B', 'C', 'D'])
+  })
+})
+
+describe('msToNextFinalsChange', () => {
+  it('waits for the soonest final to end', () => {
+    const now = new Date(2026, 11, 19, 10, 0)
+    expect(msToNextFinalsChange({ C: { date: '2026-12-19', time: '09:00' } }, now)).toBe(
+      2 * 3_600_000,
+    )
+  })
+  it('waits for midnight when no final ends sooner', () => {
+    const now = new Date(2026, 11, 18, 22, 0)
+    expect(msToNextFinalsChange({ C: { date: '2026-12-19', time: '09:00' } }, now)).toBe(
+      2 * 3_600_000,
+    )
+    expect(msToNextFinalsChange({}, now)).toBe(2 * 3_600_000)
   })
 })
 
