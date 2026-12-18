@@ -1,5 +1,5 @@
 /**
- * Desktop Grades page (Review Web 05 · Grades, 20:1879): the header with Add course, a semester
+ * Desktop Grades page (Review Web 05 · Grades, 20:1879): the header, a semester
  * switch, the estimated-average card with a per-semester breakdown, and two columns of grade cards
  * for the chosen semester. Each card edits the registrar's final grade in place; its header opens
  * the course page for scores. Shown when `useLayout().wide`; the iPhone layout is in `./index`.
@@ -12,10 +12,10 @@ import {
   semesterPages,
   summarize,
 } from '@review/grades'
-import { type Href, router } from 'expo-router'
+import { router } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import { Badge, Icon, type IconName, ProgressBar, Text } from '@/components'
+import { Badge, Icon, ProgressBar, Text } from '@/components'
 import { useTheme } from '@/hooks/use-theme'
 import { radius, space, tones } from '@/theme/tokens'
 import { setFinal } from '../course-grade/edit'
@@ -65,12 +65,6 @@ export function GradesDesktop() {
               Weighted from each course outline, with pass rules applied
             </Text>
           </View>
-          <SmallButton
-            icon="plus"
-            label="Add course"
-            hint="Opens Add material to upload a course outline"
-            onPress={() => router.navigate('/add-material?type=outline' as Href)}
-          />
         </View>
 
         {pages.length > 1 && (
@@ -106,38 +100,6 @@ export function GradesDesktop() {
         )}
       </View>
     </ScrollView>
-  )
-}
-
-/** Small secondary button with a leading icon (Figma Button/Add course). */
-function SmallButton({
-  icon,
-  label,
-  hint,
-  onPress,
-}: {
-  icon: IconName
-  label: string
-  hint?: string
-  onPress: () => void
-}) {
-  const { colors } = useTheme()
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityHint={hint}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.smallButton,
-        {
-          backgroundColor: pressed ? colors.bgSubtle : colors.bgSurface,
-          borderColor: colors.borderStrong,
-        },
-      ]}
-    >
-      <Icon name={icon} size={16} color="textPrimary" />
-      <Text variant="labelMd">{label}</Text>
-    </Pressable>
   )
 }
 
@@ -408,15 +370,6 @@ const styles = StyleSheet.create({
   title: { flex: 1, gap: 6 },
   h1: { fontSize: 24, lineHeight: 32 },
   subtitle: { fontSize: 16, lineHeight: 24 },
-  smallButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[8],
-    paddingHorizontal: space[16],
-    paddingVertical: space[8],
-    borderWidth: 1,
-    borderRadius: radius.md,
-  },
   segments: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

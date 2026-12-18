@@ -120,7 +120,7 @@ Rules:
 - Data: `useClient()` gives the typed `@review/api` client for the paired server; `lib/packs.ts`
   loads pack files; `useRequest()` wraps one async call. Grade math comes only from
   `@review/grades`.
-- No upload or add-content flow on mobile.
+- No upload or add-content flow on iPhone or Mac: course material comes from D2L, which the server pulls on its own.
 
 ## Routes
 
@@ -137,7 +137,6 @@ Rules:
 | `/grades` | `app/grades/index.tsx` | `screens/grades` (06 · At a glance, 14:319) |
 | `/grades/[id]` | `app/grades/[id].tsx` | `screens/course-grade` (07 · Course detail, 15:409) |
 | `/welcome` | `app/welcome.tsx` | `screens/landing` (Review Web "00 · Landing"; wide web only, once per launch) |
-| `/add-material?course=&type=` | `app/add-material.tsx` | `screens/add-material` (Review Web "Add material", 20:2407; Mac/web only) |
 
 Every route but `/pair` sits behind `Stack.Protected` in `app/_layout.tsx` and needs a paired
 device. The session (server URL, device key, optional Cloudflare Access service token) is one

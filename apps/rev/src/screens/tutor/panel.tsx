@@ -175,7 +175,6 @@ export function AssistantPanelBody() {
         }
         tutorMode={tutorMode}
         onToggleTutor={toggleTutor}
-        onAttach={() => router.navigate('/add-material' as Href)}
         onShowSuggestions={stepsView === 'hidden' ? () => setStepsView('open') : undefined}
         focusRef={focusRef}
       />

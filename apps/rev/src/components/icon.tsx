@@ -51,7 +51,6 @@ import { SparkleIcon } from 'phosphor-react-native/src/icons/Sparkle'
 import { TargetIcon } from 'phosphor-react-native/src/icons/Target'
 import { TimerIcon } from 'phosphor-react-native/src/icons/Timer'
 import { TrophyIcon } from 'phosphor-react-native/src/icons/Trophy'
-import { UploadSimpleIcon } from 'phosphor-react-native/src/icons/UploadSimple'
 import { WarningIcon } from 'phosphor-react-native/src/icons/Warning'
 import { XIcon } from 'phosphor-react-native/src/icons/X'
 import { useTheme } from '@/hooks/use-theme'
@@ -105,7 +104,6 @@ const icons = {
   target: TargetIcon,
   timer: TimerIcon,
   trophy: TrophyIcon,
-  'upload-simple': UploadSimpleIcon,
   warning: WarningIcon,
   x: XIcon,
 } satisfies Record<string, PhosphorIcon>

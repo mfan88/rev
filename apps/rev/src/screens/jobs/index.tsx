@@ -149,13 +149,13 @@ export function Jobs({ course }: { course?: string }) {
   return (
     <Screen header={<NavHeader title="Study pack jobs" />} contentStyle={styles.content}>
       <Text variant="bodySm" color="textSecondary">
-        Each upload is turned into notes, cards and practice on the server, then published to every
-        device. This usually takes 10 to 40 minutes.
+        New material from D2L is turned into notes, cards and practice on the server, then published
+        to every device. This usually takes 10 to 40 minutes.
       </Text>
       {!jobs && !error && <ActivityIndicator />}
       {error && <Text color="dangerDefault">{error}</Text>}
       {jobs?.length === 0 && (
-        <Text color="textMuted">Nothing yet. Add material from the Mac app to start a job.</Text>
+        <Text color="textMuted">Nothing yet. Jobs start when new material appears on D2L.</Text>
       )}
       {jobs?.map((j) => (
         <JobRow
