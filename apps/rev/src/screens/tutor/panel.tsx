@@ -32,6 +32,11 @@ import { ensureTextDecoderStream } from './text-decoder-stream'
 ensureTextDecoderStream()
 
 const TUTOR_KEY = 'tutor.panelTutorMode'
+const STEPS_KEY = 'tutor.panelNextSteps'
+
+/** How the "What would you like to do next?" card shows: whole, folded to its title, or gone. */
+type StepsView = 'open' | 'collapsed' | 'hidden'
+const STEPS_VIEWS: readonly StepsView[] = ['open', 'collapsed', 'hidden']
 
 /** Re-renders every 30 s so "4 minutes ago" stays true. */
 function useNow(): number {
@@ -65,9 +70,18 @@ export function AssistantPanelBody() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const focusRef = useRef<() => void>(undefined)
 
+  const [stepsView, setStepsViewState] = useState<StepsView>('open')
+
   useEffect(() => {
     readJson<boolean>(TUTOR_KEY, true).then(setTutorMode)
+    readJson<StepsView>(STEPS_KEY, 'open').then((v) =>
+      setStepsViewState(STEPS_VIEWS.includes(v) ? v : 'open'),
+    )
   }, [])
+  const setStepsView = (v: StepsView) => {
+    setStepsViewState(v)
+    writeJson(STEPS_KEY, v)
+  }
   const toggleTutor = () => {
     setTutorMode((on) => {
       writeJson(TUTOR_KEY, !on)
@@ -134,7 +148,15 @@ export function AssistantPanelBody() {
           />
         ))}
         <View style={styles.spacer} />
-        {!state.busy && <NextSteps steps={steps} onPress={onStep} />}
+        {!state.busy && stepsView !== 'hidden' && (
+          <NextSteps
+            steps={steps}
+            onPress={onStep}
+            collapsed={stepsView === 'collapsed'}
+            onToggle={() => setStepsView(stepsView === 'open' ? 'collapsed' : 'open')}
+            onHide={() => setStepsView('hidden')}
+          />
+        )}
       </ScrollView>
       {focused?.about && (
         <FocusPill about={focused.about} onClear={() => panelFocus.set(undefined)} />
@@ -154,6 +176,7 @@ export function AssistantPanelBody() {
         tutorMode={tutorMode}
         onToggleTutor={toggleTutor}
         onAttach={() => router.navigate('/add-material' as Href)}
+        onShowSuggestions={stepsView === 'hidden' ? () => setStepsView('open') : undefined}
         focusRef={focusRef}
       />
     </View>
@@ -360,20 +383,64 @@ function MenuItem({ label, onPress }: { label: string; onPress: () => void }) {
   )
 }
 
-function NextSteps({ steps, onPress }: { steps: NextStep[]; onPress: (s: NextStep) => void }) {
+type NextStepsProps = {
+  steps: NextStep[]
+  onPress: (s: NextStep) => void
+  collapsed: boolean
+  onToggle: () => void
+  onHide: () => void
+}
+
+function NextSteps({ steps, onPress, collapsed, onToggle, onHide }: NextStepsProps) {
   const { colors } = useTheme()
+  const headerButton = ({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+    styles.cardIcon,
+    (pressed || hovered) && { backgroundColor: colors.bgSubtle },
+  ]
   return (
     <View
       style={[
         styles.card,
+        collapsed && styles.cardCollapsed,
         { backgroundColor: colors.bgSurface, borderColor: colors.borderDefault },
       ]}
     >
-      <View style={styles.cardTitle}>
-        <Text variant="bodyMdStrong" accessibilityRole="header">
-          What would you like to do next?
-        </Text>
+      <View style={styles.cardHead}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={collapsed ? 'Show suggestions' : 'Collapse suggestions'}
+          accessibilityState={{ expanded: !collapsed }}
+          onPress={onToggle}
+          style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+            styles.cardTitle,
+            (pressed || hovered) && { backgroundColor: colors.bgSubtle },
+          ]}
+        >
+          <Text variant="bodyMdStrong" accessibilityRole="header" style={styles.flex}>
+            What would you like to do next?
+          </Text>
+          <Icon name={collapsed ? 'caret-right' : 'caret-down'} size={14} color="textMuted" />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Hide suggestions"
+          accessibilityHint="Bring them back with the lightbulb in the message box"
+          onPress={onHide}
+          hitSlop={4}
+          style={headerButton}
+        >
+          <Icon name="x" size={14} color="textMuted" />
+        </Pressable>
       </View>
+      {!collapsed && <StepList steps={steps} onPress={onPress} />}
+    </View>
+  )
+}
+
+function StepList({ steps, onPress }: { steps: NextStep[]; onPress: (s: NextStep) => void }) {
+  const { colors } = useTheme()
+  return (
+    <>
       {steps.map((s) => (
         <Pressable
           key={s.id}
@@ -407,7 +474,7 @@ function NextSteps({ steps, onPress }: { steps: NextStep[]; onPress: (s: NextSte
       <Text variant="bodySm" color="textMuted" style={styles.hint}>
         Or just type below
       </Text>
-    </View>
+    </>
   )
 }
 
@@ -467,13 +534,32 @@ const styles = StyleSheet.create({
   errorHead: { flexDirection: 'row', gap: space[8], alignItems: 'flex-start' },
   card: {
     gap: space[4],
-    paddingTop: space[16],
+    paddingTop: space[8],
     paddingBottom: space[12],
     paddingHorizontal: space[12],
     borderWidth: 1,
     borderRadius: radius.xl,
   },
-  cardTitle: { paddingHorizontal: space[8], paddingBottom: space[8] },
+  cardCollapsed: { paddingTop: space[8], paddingBottom: space[8] },
+  // The title must fit one line in the 340-px panel, so the buttons hug the card's corner.
+  cardHead: { flexDirection: 'row', alignItems: 'center', marginRight: -space[4] },
+  cardTitle: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingLeft: space[8],
+    paddingRight: space[4],
+    paddingVertical: space[8],
+    borderRadius: radius.md,
+  },
+  cardIcon: {
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+  },
   step: {
     flexDirection: 'row',
     alignItems: 'center',
