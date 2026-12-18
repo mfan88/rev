@@ -1,0 +1,69 @@
+# Tags and releases the Mac app when its version changes on main, so nobody has to push
+# rev-mac-v* tags by hand. Reads the version from apps/desktop/src-tauri/tauri.conf.json (the
+# same value tauri-action puts in the release); if rev-mac-v<version> does not exist yet, it
+# creates the tag and runs desktop-release.yml on that commit. Versions already tagged are left
+# alone, so re-runs and unrelated merges do nothing.
+#
+# The release runs as a called workflow because a tag pushed with GITHUB_TOKEN does not start
+# other workflows. Pushing a rev-mac-v* tag by hand still works as before.
+name: Desktop tag
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/desktop/src-tauri/tauri.conf.json
+      - .github/workflows/desktop-tag.yml
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-tag
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      created: ${{ steps.tag.outputs.created }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: version
+        run: |
+          version=$(jq -r .version apps/desktop/src-tauri/tauri.conf.json)
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::tauri.conf.json version '$version' is not X.Y.Z"; exit 1
+          fi
+          cargo_version=$(sed -n 's/^version = "\(.*\)"/\1/p' apps/desktop/src-tauri/Cargo.toml | head -1)
+          pkg_version=$(jq -r .version apps/desktop/package.json)
+          if [ "$cargo_version" != "$version" ] || [ "$pkg_version" != "$version" ]; then
+            echo "::warning::Version mismatch: tauri.conf.json $version, Cargo.toml $cargo_version, package.json $pkg_version. Releasing $version."
+          fi
+          echo "tag=rev-mac-v$version" >> "$GITHUB_OUTPUT"
+      - id: tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "$TAG already exists; nothing to release."
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" >/dev/null
+          echo "Created $TAG at $GITHUB_SHA."
+          echo "created=true" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: tag
+    if: needs.tag.outputs.created == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/desktop-release.yml
+    secrets: inherit

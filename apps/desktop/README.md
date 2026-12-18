@@ -49,5 +49,7 @@ follows the repo's latest release.
       Put the public key in `src-tauri/tauri.conf.json` under `plugins.updater.pubkey`, and store the
       private key and its password as `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
       The release workflow refuses to run until the pubkey is set.
-- [ ] **First release.** Set the version in `src-tauri/tauri.conf.json` (and `Cargo.toml`), commit,
-      then push the tag: `git tag rev-mac-v0.1.0 && git push origin rev-mac-v0.1.0`.
+- [ ] **Releasing.** Bump the version in `src-tauri/tauri.conf.json`, `Cargo.toml` and
+      `package.json`, and merge to `main`. The `desktop-tag` workflow sees a version with no
+      `rev-mac-v<version>` tag, creates the tag and runs `desktop-release`. Versions already tagged
+      are skipped. Pushing a `rev-mac-v*` tag by hand still works.

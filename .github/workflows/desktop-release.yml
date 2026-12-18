@@ -12,6 +12,8 @@ on:
   push:
     tags: ["rev-mac-v*"]
   workflow_dispatch:
+  # desktop-tag.yml calls this after it creates the tag for a new version on main.
+  workflow_call:
 
 permissions:
   contents: write

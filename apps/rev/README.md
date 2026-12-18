@@ -65,10 +65,22 @@ npx eas-cli build -p ios --profile production
 npx eas-cli submit -p ios --profile production  # uploads to App Store Connect / TestFlight
 ```
 
-Over-the-air updates (EAS Update) are on for the `preview` profile only: builds on that profile
-listen on the `preview` channel, with `runtimeVersion` following the app version. After a preview
-build is installed, `npx eas-cli update --channel preview` ships JS and asset changes without a
-new build. A change to native code or app.json plugins, or a version bump, still needs a new build.
+### Automatic releases (EAS Workflows)
+
+`.eas/workflows/iphone-release.yml` runs on EAS for every push to `main` that touches `apps/rev`,
+`packages` or the lockfile, so nobody runs `eas build` or `eas update` by hand:
+
+- `runtimeVersion` follows the project fingerprint (`policy: fingerprint`). It changes when
+  anything native changes: the icon or splash, a config plugin, a native dependency, the SDK.
+- If a `preview` build with the current fingerprint exists, the workflow publishes an OTA update
+  to the `preview` channel. Installed builds load it on the next cold launch (open the app, close
+  it from the app switcher, open it again).
+- If no build has that fingerprint, it starts a new `preview` build instead. Install it from the
+  build page on expo.dev (or the EAS email); its JS is already current.
+
+Run it by hand with `npx eas-cli workflow:run iphone-release.yml` from `apps/rev`. One-time setup
+on expo.dev: project > Settings > GitHub, connect `mfan88/rev` and set the base directory to
+`apps/rev`. Manual `npx eas-cli update --channel preview` still works.
 
 The bundle id is `me.zuxi.rev`. Before the first App Store upload, decide on the export compliance
 answer (`ios.config.usesNonExemptEncryption` in app.json). The app only uses HTTPS.
