@@ -8,6 +8,7 @@ import 'katex/dist/katex.min.css'
 import type { DOMProps } from 'expo/dom'
 import { useEffect, useRef } from 'react'
 import type { Colors } from '@/theme/tokens'
+import { KATEX_FONT_CSS } from './katex-fonts.generated'
 
 type Props = {
   html: string
@@ -23,6 +24,14 @@ type Props = {
 
 export default function HtmlDom({ html, colors: c, size, weight = 'regular', onLink }: Props) {
   const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // KaTeX's fonts, once per document (each webview on iOS, the whole page on web), when math shows up.
+    if (!html.includes('katex') || document.getElementById('katex-fonts')) return
+    const style = document.createElement('style')
+    style.id = 'katex-fonts'
+    style.textContent = KATEX_FONT_CSS
+    document.head.appendChild(style)
+  }, [html])
   useEffect(() => {
     const el = root.current
     if (!el) return
