@@ -15,6 +15,7 @@ import {
   Text,
   Wordmark,
 } from '@/components'
+import { useLayout } from '@/hooks/use-layout'
 import { loadIndex, loadManifest } from '@/lib/packs'
 import { progress } from '@/lib/progress'
 import { useClient } from '@/lib/session-context'
@@ -94,6 +95,7 @@ function useMastery(courses: HomeCourse[], now: Date) {
 }
 
 export function Home() {
+  const { wide } = useLayout()
   const client = useClient()
   const { pins, toggle } = usePins()
   const content = useContentStatus()
@@ -128,21 +130,24 @@ export function Home() {
           />
         </View>
       }
+      // The Mac has search (⌘K, sidebar) and the assistant panel instead of floating buttons.
       overlay={
-        <>
-          <FloatingButton
-            kind="surface"
-            icon="magnifying-glass"
-            label="Search all courses"
-            onPress={() => router.push('/search')}
-          />
-          <FloatingButton
-            label="Ask the tutor"
-            onPress={() =>
-              tutorCourse && router.push({ pathname: '/tutor', params: { course: tutorCourse } })
-            }
-          />
-        </>
+        !wide && (
+          <>
+            <FloatingButton
+              kind="surface"
+              icon="magnifying-glass"
+              label="Search all courses"
+              onPress={() => router.push('/search')}
+            />
+            <FloatingButton
+              label="Ask the tutor"
+              onPress={() =>
+                tutorCourse && router.push({ pathname: '/tutor', params: { course: tutorCourse } })
+              }
+            />
+          </>
+        )
       }
       contentStyle={styles.content}
     >

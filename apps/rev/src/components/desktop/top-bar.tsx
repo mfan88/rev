@@ -63,7 +63,7 @@ export function TopBar() {
         {code && <Text variant="bodyMdStrong">{spacedCode(code)}</Text>}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+          accessibilityLabel={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
           accessibilityState={{ expanded: sidebarOpen }}
           onPress={toggleSidebar}
           style={({ pressed }) => [styles.toggle, pressed && { backgroundColor: colors.bgSubtle }]}

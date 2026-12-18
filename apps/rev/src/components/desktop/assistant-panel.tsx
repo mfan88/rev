@@ -5,7 +5,7 @@ import { useLayout } from '@/hooks/use-layout'
 import { useTheme } from '@/hooks/use-theme'
 import { AssistantPanelBody } from '@/screens/tutor/panel'
 import { useShell } from './shell-state'
-import { SIDEBAR_WIDTH } from './sidebar'
+import { RAIL_WIDTH, SIDEBAR_WIDTH } from './sidebar'
 
 /** Keyboard step for the resize handle (VoiceOver increment / decrement). */
 const STEP = 20
@@ -20,7 +20,7 @@ export function AssistantPanel() {
   const { colors } = useTheme()
   const { width: windowWidth } = useLayout()
   const { sidebarOpen, assistantWidth: chosen, setAssistantWidth } = useShell()
-  const sidebar = sidebarOpen ? SIDEBAR_WIDTH : 0
+  const sidebar = sidebarOpen ? SIDEBAR_WIDTH : RAIL_WIDTH
   const clamp = (w: number) => clampAssistantWidth(w, windowWidth, sidebar)
 
   /** Width while a drag is under way; undefined otherwise. */
