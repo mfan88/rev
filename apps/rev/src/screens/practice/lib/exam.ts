@@ -1,4 +1,4 @@
-import type { Exam, Item, Scoring } from '@review/schema'
+import type { Exam, GradeResult, Item, Scoring } from '@review/schema'
 import {
   type GridAnswers,
   type ProblemAnswers,
@@ -27,6 +27,8 @@ export type ExamState = {
   flagged: string[]
   /** Milliseconds spent per item. */
   spent: Record<string, number>
+  /** Grader feedback per diagram, kept for the review. Absent in older saved exams. */
+  feedback?: Record<string, GradeResult>
 }
 
 export type ExamAction =
@@ -37,7 +39,7 @@ export type ExamAction =
   | { type: 'tick'; now: number }
   | { type: 'submit'; now: number }
   /** A diagram graded after submit. */
-  | { type: 'grade'; id: string; points: number }
+  | { type: 'grade'; id: string; points: number; result?: GradeResult }
 
 const live = (items: Item[]) => items.filter((i) => !i.retired)
 
@@ -115,7 +117,11 @@ export function reduce(s: ExamState, a: ExamAction): ExamState {
       return s.phase === 'running' ? submit(s, a.now, a.now >= deadline(s)) : s
     case 'grade':
       if (s.phase !== 'submitted' || !s.ids.includes(a.id)) return s
-      return { ...s, points: { ...s.points, [a.id]: clamp01(a.points) } }
+      return {
+        ...s,
+        points: { ...s.points, [a.id]: clamp01(a.points) },
+        feedback: a.result ? { ...s.feedback, [a.id]: a.result } : s.feedback,
+      }
   }
 }
 

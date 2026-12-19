@@ -1,4 +1,4 @@
-import type { Exam, Item } from '@review/schema'
+import type { Exam, GradeResult, Item } from '@review/schema'
 import { describe, expect, it } from 'vitest'
 import {
   attemptStatus,
@@ -76,6 +76,26 @@ describe('exam reducer', () => {
     s = reduce(s, { type: 'submit', now: T0 + 1000 })
     s = reduce(s, { type: 'grade', id: 'a1', points: 0.5 })
     expect(s.points.a1).toBe(0.5)
+  })
+
+  it('stores grader feedback only when a result is given', () => {
+    let s = reduce(initExam(exam), { type: 'start', now: T0 })
+    s = reduce(s, { type: 'submit', now: T0 + 1000 })
+    const result = { score: 0.6 } as unknown as GradeResult
+    s = reduce(s, { type: 'grade', id: 'a1', points: 0.6, result })
+    expect(s.feedback?.a1).toBe(result)
+    expect(s.points.a1).toBe(0.6)
+    s = reduce(s, { type: 'grade', id: 'a2', points: 1 })
+    expect(s.feedback).toEqual({ a1: result })
+  })
+
+  it('reduces a saved state that has no feedback', () => {
+    const { feedback: _f, ...old } = initExam(exam)
+    let s = reduce(old, { type: 'start', now: T0 })
+    s = reduce(s, { type: 'submit', now: T0 + 1000 })
+    s = reduce(s, { type: 'grade', id: 'a1', points: 0.5 })
+    expect(s.points.a1).toBe(0.5)
+    expect(s.feedback).toBeUndefined()
   })
 })
 

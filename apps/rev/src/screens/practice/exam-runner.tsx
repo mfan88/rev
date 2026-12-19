@@ -417,7 +417,9 @@ function Results({
 
   if (open !== undefined) {
     const item = items[open] as Item
-    const answer = fromStored(item, s.answers[item.id])
+    const stored = fromStored(item, s.answers[item.id])
+    const answer: Answer =
+      stored.type === 'diagram' ? { ...stored, result: s.feedback?.[item.id] } : stored
     const graded = item.type === 'diagram' ? s.points[item.id] : undefined
     const result =
       item.type === 'diagram'
@@ -439,7 +441,7 @@ function Results({
         onChange={(a) => {
           // Only diagrams change after submit: the grader's score becomes the item's points.
           if (a.type === 'diagram' && a.result)
-            dispatch({ type: 'grade', id: item.id, points: a.result.score })
+            dispatch({ type: 'grade', id: item.id, points: a.result.score, result: a.result })
         }}
         result={result}
         locked={item.type !== 'diagram'}
