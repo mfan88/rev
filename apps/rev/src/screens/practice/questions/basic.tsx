@@ -1,6 +1,6 @@
 /** Multiple choice, short answer, ordering and fill-in-the-blank questions. */
 import type { ClozeItem, McqItem, OrderItem, ShortItem } from '@review/schema'
-import { useMemo, useState } from 'react'
+import { type ComponentRef, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Platform, StyleSheet, TextInput, View } from 'react-native'
 import { type OptionState, QuizOption, Text } from '@/components'
 import { MathText } from '@/components/html/math-text'
@@ -123,12 +123,21 @@ export function Field({
 }) {
   const { colors } = useTheme()
   const minHeight = compact ? COMPACT_MIN_H : MULTILINE_MIN_H
-  const [height, setHeight] = useState(minHeight)
+  const input = useRef<ComponentRef<typeof TextInput>>(null)
+  const size = { minHeight, maxHeight: MULTILINE_MAX_H }
   // iOS grows a multiline field by itself; web needs the height set from the content.
-  const size =
-    Platform.OS === 'web'
-      ? { height: value ? Math.min(MULTILINE_MAX_H, Math.max(minHeight, height)) : minHeight }
-      : { minHeight, maxHeight: MULTILINE_MAX_H }
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web' || !multiline) return
+    const node = input.current as unknown as {
+      style: { height: string }
+      scrollHeight: number
+    } | null
+    if (!node) return
+    // Collapse first: scrollHeight is never less than the current height.
+    node.style.height = 'auto'
+    const h = Math.min(MULTILINE_MAX_H, Math.max(minHeight, node.scrollHeight + BORDERS_H))
+    node.style.height = `${h}px`
+  }, [multiline, value, minHeight])
   const border =
     look === 'correct'
       ? colors.successDefault
@@ -143,10 +152,13 @@ export function Field({
         : colors.bgSurface
   return (
     <TextInput
+      ref={input}
       accessibilityLabel={label}
       value={value}
       onChangeText={onChange}
       multiline={multiline}
+      // One row on web, so the collapsed textarea measures its content, not the default two rows.
+      numberOfLines={Platform.OS === 'web' && multiline ? 1 : undefined}
       onSubmitEditing={multiline ? undefined : onSubmit}
       onKeyPress={
         multiline
@@ -163,9 +175,6 @@ export function Field({
               onSubmit()
             }
           : undefined
-      }
-      onContentSizeChange={
-        multiline ? (e) => setHeight(e.nativeEvent.contentSize.height + BORDERS_H) : undefined
       }
       editable={!disabled}
       placeholder={placeholder}
