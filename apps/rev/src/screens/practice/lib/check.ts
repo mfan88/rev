@@ -4,6 +4,9 @@ export type CheckResult<D = undefined> = { correct: boolean; detail?: D }
 
 const norm = (s: string) => s.trim().replace(/\s+/g, ' ')
 
+/** The answer as typed (trimmed) and with its line breaks read as spaces. */
+const spellings = (s: string) => [s.trim(), s.trim().replace(/\s*\n\s*/g, ' ')]
+
 export function checkMcq(item: McqItem, picked: number[]): CheckResult {
   const want = new Set(item.answer)
   const got = new Set(picked)
@@ -13,7 +16,8 @@ export function checkMcq(item: McqItem, picked: number[]): CheckResult {
 export function checkShort(item: ShortItem, text: string): CheckResult {
   const t = norm(text)
   if (!t) return { correct: false }
-  if (item.match === 'exact') return { correct: item.accept.includes(text.trim()) }
+  if (item.match === 'exact')
+    return { correct: spellings(text).some((s) => item.accept.includes(s)) }
   if (item.match === 'ci') {
     const l = t.toLowerCase()
     return { correct: item.accept.some((a) => norm(a).toLowerCase() === l) }
@@ -21,7 +25,8 @@ export function checkShort(item: ShortItem, text: string): CheckResult {
   return {
     correct: item.accept.some((p) => {
       try {
-        return new RegExp(p, 'i').test(text.trim())
+        const re = new RegExp(p, 'i')
+        return spellings(text).some((s) => re.test(s))
       } catch {
         return false
       }

@@ -1,7 +1,7 @@
 /** Multiple choice, short answer, ordering and fill-in-the-blank questions. */
 import type { ClozeItem, McqItem, OrderItem, ShortItem } from '@review/schema'
 import { useMemo, useState } from 'react'
-import { StyleSheet, TextInput, View } from 'react-native'
+import { Platform, StyleSheet, TextInput, View } from 'react-native'
 import { type OptionState, QuizOption, Text } from '@/components'
 import { MathText } from '@/components/html/math-text'
 import { useTheme } from '@/hooks/use-theme'
@@ -13,6 +13,12 @@ import { clozeParts, decodeEntities, htmlToText, mathToText } from '../lib/text'
 import { Pill, resultLook } from '../parts'
 
 export const LETTERS = 'ABCDEFGHIJ'
+
+const MULTILINE_MIN_H = 96
+const COMPACT_MIN_H = 40
+const MULTILINE_MAX_H = 320
+/** On web the content height includes padding but not the 1 px top and bottom borders. */
+const BORDERS_H = 2
 
 /** Display order of an mcq's options: authored order when `fixedOrder`, else seeded shuffle. */
 export function useOptionOrder(item: McqItem, seed: number): number[] {
@@ -101,6 +107,7 @@ export function Field({
   numeric,
   onSubmit,
   compact,
+  multiline,
 }: {
   value: string
   onChange: (v: string) => void
@@ -111,8 +118,17 @@ export function Field({
   numeric?: boolean
   onSubmit?: () => void
   compact?: boolean
+  /** Enter adds a line, Cmd/Ctrl+Enter submits; the field grows with its content. */
+  multiline?: boolean
 }) {
   const { colors } = useTheme()
+  const minHeight = compact ? COMPACT_MIN_H : MULTILINE_MIN_H
+  const [height, setHeight] = useState(minHeight)
+  // iOS grows a multiline field by itself; web needs the height set from the content.
+  const size =
+    Platform.OS === 'web'
+      ? { height: value ? Math.min(MULTILINE_MAX_H, Math.max(minHeight, height)) : minHeight }
+      : { minHeight, maxHeight: MULTILINE_MAX_H }
   const border =
     look === 'correct'
       ? colors.successDefault
@@ -130,7 +146,27 @@ export function Field({
       accessibilityLabel={label}
       value={value}
       onChangeText={onChange}
-      onSubmitEditing={onSubmit}
+      multiline={multiline}
+      onSubmitEditing={multiline ? undefined : onSubmit}
+      onKeyPress={
+        multiline
+          ? (e) => {
+              const key = e.nativeEvent as {
+                key: string
+                metaKey?: boolean
+                ctrlKey?: boolean
+                isComposing?: boolean
+              }
+              if (key.key !== 'Enter' || !(key.metaKey || key.ctrlKey) || key.isComposing) return
+              if (!onSubmit || disabled) return
+              ;(e as unknown as { preventDefault?: () => void }).preventDefault?.()
+              onSubmit()
+            }
+          : undefined
+      }
+      onContentSizeChange={
+        multiline ? (e) => setHeight(e.nativeEvent.contentSize.height + BORDERS_H) : undefined
+      }
       editable={!disabled}
       placeholder={placeholder}
       placeholderTextColor={colors.textMuted}
@@ -138,11 +174,13 @@ export function Field({
       autoCorrect={false}
       spellCheck={false}
       keyboardType={numeric ? 'decimal-pad' : 'default'}
-      returnKeyType="done"
+      returnKeyType={multiline ? 'default' : 'done'}
+      textAlignVertical={multiline ? 'top' : undefined}
       style={[
         compact ? typeRamp.bodyMd : typeRamp.bodyLg,
         compact ? styles.fieldCompact : styles.field,
         { color: colors.textPrimary, borderColor: border, backgroundColor: bg },
+        multiline && size,
       ]}
     />
   )
@@ -173,6 +211,7 @@ export function ShortQuestion({
         disabled={locked || !!result}
         look={result ? (result.correct ? 'correct' : 'wrong') : 'default'}
         onSubmit={onSubmit}
+        multiline
       />
       {result && !result.correct && item.match !== 'regex' && (
         <Text variant="bodySm" color="textSecondary">
@@ -383,7 +422,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
   },
   fieldCompact: {
-    minHeight: 40,
+    minHeight: COMPACT_MIN_H,
     paddingHorizontal: space[12],
     paddingVertical: space[8],
     borderWidth: 1,
