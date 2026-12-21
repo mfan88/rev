@@ -25,6 +25,21 @@ describe('check', () => {
     expect(checkShort(short('regex', ['(']), 'x').correct).toBe(false)
     expect(checkShort(short('ci', ['']), '').correct).toBe(false)
   })
+  it('N1-T1: checkShort exact treats a line break in the answer as a space', () => {
+    const item = short('exact', ['Foo bar'])
+    expect(checkShort(item, 'Foo\nbar').correct).toBe(true)
+    expect(checkShort(item, 'Foo \n\n bar').correct).toBe(true)
+    expect(checkShort(item, 'foo\nbar').correct).toBe(false)
+  })
+  it('N1-T2: checkShort regex treats a line break in the answer as a space', () => {
+    const item = short('regex', ['^left.*join$'])
+    expect(checkShort(item, 'left outer\njoin').correct).toBe(true)
+    expect(checkShort(item, '\nleft join\n').correct).toBe(true)
+  })
+  it('N1-T3: checkShort matches accepted text that contains a line break as typed', () => {
+    expect(checkShort(short('exact', ['a\nb']), 'a\nb').correct).toBe(true)
+    expect(checkShort(short('regex', ['a\\nb']), 'a\nb').correct).toBe(true)
+  })
   it('order needs exact sequence', () => {
     const o: OrderItem = { ...base, type: 'order', blocks: ['a', 'b', 'c'] }
     expect(checkOrder(o, ['a', 'b', 'c']).correct).toBe(true)

@@ -197,6 +197,7 @@ function Part({
               value={answers[part.l] ?? ''}
               onChange={(v) => set(part.l, v)}
               numeric={part.kind === 'num'}
+              multiline={part.kind === 'text'}
               placeholder={part.kind === 'text' ? (part.ph ?? '') : ''}
               disabled={off}
               look={ok === undefined ? 'default' : ok ? 'correct' : 'wrong'}
