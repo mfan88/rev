@@ -210,6 +210,8 @@ export function ShortQuestion({
   locked?: boolean
   onSubmit?: () => void
 }) {
+  // Partial marks (a regraded exam answer) are neither right nor wrong.
+  const partial = !!result && !result.correct && result.points > 0
   return (
     <View style={styles.options}>
       <Field
@@ -218,7 +220,7 @@ export function ShortQuestion({
         onChange={onChange}
         placeholder="Type your answer"
         disabled={locked || !!result}
-        look={result ? (result.correct ? 'correct' : 'wrong') : 'default'}
+        look={!result || partial ? 'default' : result.correct ? 'correct' : 'wrong'}
         onSubmit={onSubmit}
         multiline
       />

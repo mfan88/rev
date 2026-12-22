@@ -2,7 +2,8 @@
  * A timed exam or mock (as the web app's ExamRunner): intro with the rules and sections, one
  * question at a time with a countdown, flags and a question strip, submit (or auto-submit at
  * the deadline), then marks per section and a review of every question. Diagrams are graded
- * from a photo after submit. The attempt is saved on the device and resumes after a restart.
+ * from a photo after submit, and Claude regrades wrong short answers. The attempt is saved on
+ * the device and resumes after a restart.
  */
 import type { Exam, Item } from '@review/schema'
 import { router } from 'expo-router'
@@ -39,6 +40,7 @@ import { clock, snippet } from './lib/text'
 import { ActionBar, HubRow, Pill, Progress, TitleRow, TutorButton } from './parts'
 import { Question } from './questions'
 import { useNow } from './use-now'
+import { useRegrade } from './use-regrade'
 
 export const examStateKey = (code: string, exam: Exam) => `exam:${code}:${exam.id}`
 
@@ -85,8 +87,12 @@ function Run({
 }) {
   const store = useMemo(() => createExam(exam, storage, storageKey), [exam, storage, storageKey])
   const [s, setS] = useState<ExamState>(store.state)
+  // Submitted while open (button or timeout), not loaded already submitted.
+  const [justSubmitted, setJustSubmitted] = useState(false)
   const dispatch = (a: Parameters<typeof store.dispatch>[0]) => {
+    const before = store.state.phase
     store.dispatch(a)
+    if (before === 'running' && store.state.phase === 'submitted') setJustSubmitted(true)
     setS(store.state)
   }
   const now = useNow(1000, s.phase === 'running')
@@ -105,8 +111,10 @@ function Run({
       exam={exam}
       s={s}
       dispatch={dispatch}
+      auto={justSubmitted}
       onRetake={() => {
         store.reset()
+        setJustSubmitted(false)
         setS(store.state)
       }}
     />
@@ -399,18 +407,22 @@ function Results({
   exam,
   s,
   dispatch,
+  auto,
   onRetake,
 }: {
   code: string
   exam: Exam
   s: ExamState
   dispatch: Dispatch
+  /** Regrade short answers straight away. */
+  auto: boolean
   onRetake: () => void
 }) {
   const openTutor = useOpenTutor()
   const { colors } = useTheme()
   const items = useMemo(() => examItems(exam), [exam])
   const score = scoreExam(exam, s)
+  const regrade = useRegrade({ code, items, s, dispatch, auto })
   const [open, setOpen] = useState<number>()
   const spent = s.submittedAt - s.startedAt
   const { wide } = useLayout()
@@ -420,13 +432,14 @@ function Results({
     const stored = fromStored(item, s.answers[item.id])
     const answer: Answer =
       stored.type === 'diagram' ? { ...stored, result: s.feedback?.[item.id] } : stored
-    const graded = item.type === 'diagram' ? s.points[item.id] : undefined
+    // Diagrams and short answers can be graded after submit, so their points decide.
+    const graded = item.type === 'diagram' || item.type === 'short' ? s.points[item.id] : undefined
     const result =
-      item.type === 'diagram'
-        ? graded === undefined
+      graded !== undefined
+        ? { correct: graded >= 1, points: graded }
+        : item.type === 'diagram'
           ? undefined
-          : { correct: graded >= 1, points: graded }
-        : { ...mark(item, answer), points: s.points[item.id] ?? 0 }
+          : { ...mark(item, answer), points: s.points[item.id] ?? 0 }
     const marks =
       s.answers[item.id] === undefined
         ? 'Not answered'
@@ -444,6 +457,7 @@ function Results({
             dispatch({ type: 'grade', id: item.id, points: a.result.score, result: a.result })
         }}
         result={result}
+        aiFeedback={s.judged?.[item.id]}
         locked={item.type !== 'diagram'}
         seed={hashSeed(`${exam.id}:${item.id}`)}
       />
@@ -578,6 +592,25 @@ function Results({
       ))}
     </>
   )
+  const regradeLabel = regrade.failed ? 'Try again' : 'Regrade short answers'
+  const regradeBody = (regrade.running || regrade.todo > 0) && (
+    <View style={styles.regrade}>
+      <Text color="textSecondary" accessibilityLiveRegion="polite">
+        {regrade.running
+          ? `Regrading short answers: ${regrade.done} of ${regrade.total}…`
+          : regrade.failed
+            ? `Couldn't regrade ${regrade.failed} short answer${regrade.failed === 1 ? '' : 's'}.`
+            : `${regrade.todo} short answer${regrade.todo === 1 ? '' : 's'} marked wrong. Claude can check ${regrade.todo === 1 ? 'it' : 'them'} again and give partial marks.`}
+      </Text>
+      {regrade.running ? null : wide ? (
+        <View style={styles.row}>
+          <DeskButton label={regradeLabel} kind="secondary" onPress={regrade.start} />
+        </View>
+      ) : (
+        <Button label={regradeLabel} kind="secondary" onPress={regrade.start} />
+      )}
+    </View>
+  )
   if (wide)
     return (
       <DeskPage
@@ -594,6 +627,7 @@ function Results({
         />
         <View style={styles.deskStats}>{stats}</View>
         <Text color="textSecondary">{summary}</Text>
+        {regradeBody && <DeskCard>{regradeBody}</DeskCard>}
         {score.sections.map((sec) => (
           <DeskCard key={sec.title}>{sectionBody(sec)}</DeskCard>
         ))}
@@ -619,6 +653,16 @@ function Results({
         <TitleRow eyebrow={s.autoSubmitted ? "TIME'S UP" : 'SUBMITTED'} title="Your result" />
         <View style={styles.stats}>{stats}</View>
         <Text color="textSecondary">{summary}</Text>
+        {regradeBody && (
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.bgSurface, borderColor: colors.borderDefault },
+            ]}
+          >
+            {regradeBody}
+          </View>
+        )}
         {score.sections.map((sec) => (
           <View
             key={sec.title}
@@ -644,6 +688,7 @@ const styles = StyleSheet.create({
   stack: { gap: space[4] },
   card: { gap: space[4], padding: space[12], borderWidth: 1, borderRadius: radius.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  regrade: { gap: space[12] },
   stats: { flexDirection: 'row', gap: space[12] },
   stripScroll: { flexGrow: 0, flexShrink: 0 },
   strip: {

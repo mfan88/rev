@@ -99,6 +99,95 @@ describe('exam reducer', () => {
   })
 })
 
+describe('judge', () => {
+  const submitted = () => {
+    let s = reduce(initExam(exam), { type: 'start', now: T0 })
+    s = reduce(s, { type: 'answer', id: 'a1', points: 0.5, value: 'x' })
+    return reduce(s, { type: 'submit', now: T0 + 1000 })
+  }
+
+  it('is ignored while running and for unknown ids', () => {
+    const running = reduce(initExam(exam), { type: 'start', now: T0 })
+    expect(reduce(running, { type: 'judge', id: 'a1', points: 1, feedback: '' })).toBe(running)
+    const s = submitted()
+    expect(reduce(s, { type: 'judge', id: 'nope', points: 1, feedback: '' })).toBe(s)
+  })
+
+  it('never lowers points, clamps them and keeps the feedback', () => {
+    let s = reduce(submitted(), { type: 'judge', id: 'a1', points: 0.2, feedback: 'close' })
+    expect(s.points.a1).toBe(0.5)
+    s = reduce(s, { type: 'judge', id: 'a2', points: 3, feedback: 'yes' })
+    expect(s.points.a2).toBe(1)
+    expect(s.judged).toEqual({ a1: 'close', a2: 'yes' })
+  })
+
+  it('shows the new marks in the score and after a reload', () => {
+    const st = store()
+    // Saved by an older version: no `judged`.
+    st.setItem('k', JSON.stringify(submitted()))
+    const a = createExam(exam, st, 'k', () => T0 + 2000)
+    expect(a.state.judged).toBeUndefined()
+    expect(scoreExam(exam, a.state).earned).toBe(0.5)
+    a.dispatch({ type: 'judge', id: 'a1', points: 0.75, feedback: 'ok' })
+    const b = createExam(exam, st, 'k', () => T0 + 3000)
+    expect(b.state.judged).toEqual({ a1: 'ok' })
+    expect(scoreExam(exam, b.state).earned).toBe(0.75)
+  })
+})
+
+describe('judge with two stores on one storage', () => {
+  /** Two open results screens for the same submitted attempt. */
+  const pair = () => {
+    const st = store()
+    const a = createExam(exam, st, 'k', () => T0)
+    a.dispatch({ type: 'start', now: T0 })
+    a.dispatch({ type: 'submit', now: T0 + 1000 })
+    return { st, a, b: createExam(exam, st, 'k', () => T0 + 2000) }
+  }
+  const judged = { type: 'judge', id: 'a1', points: 0.6, feedback: 'ok' } as const
+
+  it('drops the grade after the other store reset', () => {
+    const { st, a, b } = pair()
+    const before = a.state
+    b.reset()
+    a.dispatch(judged)
+    expect(a.state).toBe(before)
+    expect(st.getItem('k')).toBeNull()
+  })
+
+  it('drops the grade once the other store started a retake, even a submitted one', () => {
+    const { st, a, b } = pair()
+    const before = a.state
+    b.reset()
+    b.dispatch({ type: 'start', now: T0 + 5000 })
+    const running = st.getItem('k')
+    a.dispatch(judged)
+    expect(st.getItem('k')).toBe(running)
+    b.dispatch({ type: 'submit', now: T0 + 6000 })
+    const submitted = st.getItem('k')
+    a.dispatch(judged)
+    expect(st.getItem('k')).toBe(submitted)
+    expect(a.state).toBe(before)
+  })
+
+  it('keeps the grades of both stores', () => {
+    const { st, a, b } = pair()
+    a.dispatch(judged)
+    b.dispatch({ type: 'judge', id: 'b1', points: 1, feedback: 'yes' })
+    expect(b.state.judged).toEqual({ a1: 'ok', b1: 'yes' })
+    expect(b.state.points).toEqual({ a1: 0.6, b1: 1 })
+    expect(JSON.parse(st.getItem('k') ?? '')).toEqual(b.state)
+  })
+
+  it('judges in memory without storage', () => {
+    const a = createExam(exam, undefined, 'k', () => T0)
+    a.dispatch({ type: 'start', now: T0 })
+    a.dispatch({ type: 'submit', now: T0 + 1000 })
+    a.dispatch(judged)
+    expect(a.state.judged).toEqual({ a1: 'ok' })
+  })
+})
+
 describe('scoreExam', () => {
   it('scores per section and lists missed items', () => {
     let s = reduce(initExam(exam), { type: 'start', now: T0 })
@@ -129,6 +218,14 @@ describe('createExam persistence', () => {
     expect(b.state.phase).toBe('running')
     expect(b.state.current).toBe(3)
     expect(b.state.points).toEqual({ a1: 1 })
+  })
+
+  it('does not save when an action changes nothing', () => {
+    const st = store()
+    const a = createExam(exam, st, 'k', () => T0)
+    st.removeItem('k')
+    a.dispatch({ type: 'submit', now: T0 })
+    expect(st.getItem('k')).toBeNull()
   })
 
   it('keeps the stored answer after a reload', () => {

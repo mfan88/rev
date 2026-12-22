@@ -52,7 +52,12 @@ export type ChatRequest = {
   sessionId?: string
   context?: { section?: string; itemId?: string }
 }
-export type Judgement = { correct: boolean; feedback: string }
+export type Judgement = {
+  correct: boolean
+  /** Share of the marks, 0..1. Absent from an older server. */
+  score?: number
+  feedback: string
+}
 export type RoundState = {
   v: 1
   round: number

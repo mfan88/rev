@@ -6,6 +6,7 @@ import type { Item } from '@review/schema'
 import { StyleSheet, View } from 'react-native'
 import { Html } from '@/components'
 import { useLayout } from '@/hooks/use-layout'
+import { renderMarkdown } from '@/screens/tutor/markdown'
 import type { Answer, Marked } from '../lib/answers'
 import { typeLabel } from '../lib/text'
 import { Explanation, Tags, Verdict } from '../parts'
@@ -27,7 +28,7 @@ export type QuestionProps = {
   onChange: (a: Answer) => void
   /** Set once checked: locks the widget and shows right and wrong. */
   result?: Marked
-  /** Shown under the verdict when Claude accepted a short answer. */
+  /** Claude's feedback on a short answer (Markdown), shown under the verdict. */
   aiFeedback?: string
   locked?: boolean
   /** Seeds option and block shuffles, so a question keeps its order while it is open. */
@@ -161,15 +162,17 @@ function After(p: QuestionProps & { result: Marked }) {
         : `${Math.round(result.points * 100)}% of the marks`
       : result.correct
         ? 'Correct'
-        : 'Not quite'
+        : item.type === 'short' && result.points > 0
+          ? `Partly right · ${Math.round(result.points * 100)}% of the marks`
+          : 'Not quite'
   return (
     <View style={styles.stack}>
       <Verdict ok={result.correct} label={label} />
       {p.aiFeedback ? (
         <Explanation
-          title="Claude accepted your answer"
+          title={result.correct ? 'Claude accepted your answer' : "Claude's feedback"}
           tone="brand"
-          html={`<p>${p.aiFeedback}</p>`}
+          html={renderMarkdown(p.aiFeedback)}
         />
       ) : null}
       {item.explanation ? <Explanation title="Why" html={item.explanation} /> : null}
