@@ -304,7 +304,17 @@ export function createExam(
       return state
     },
     dispatch(action: ExamAction) {
-      state = reduce(state, action)
+      let from = state
+      if (action.type === 'judge' && storage) {
+        // A regrade can outlive its attempt: a results screen covered by another one stays mounted
+        // on the Mac. Build on the stored attempt, and drop the grade if it is another attempt.
+        const stored = parseState(storage.getItem(key), base)
+        if (stored?.phase !== 'submitted' || stored.startedAt !== state.startedAt) return
+        from = stored
+      }
+      const next = reduce(from, action)
+      if (next === from) return
+      state = next
       save()
     },
     reset() {

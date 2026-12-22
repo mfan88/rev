@@ -53,7 +53,7 @@ describe('regradable', () => {
 })
 
 describe('regradeAll', () => {
-  it('maps correct, score and a missing score to points', async () => {
+  it('maps correct and score to points, and counts a wrong answer without a score as failed', async () => {
     const replies: Record<string, Judgement> = {
       q0: { correct: true, score: 0.9, feedback: 'a' },
       q1: { correct: false, score: 0.6, feedback: 'b' },
@@ -61,11 +61,11 @@ describe('regradeAll', () => {
     }
     const graded = vi.fn()
     const judge = async (id: string) => replies[id] as Judgement
-    await regradeAll(todo(3), judge, { graded }, new AbortController().signal)
+    const r = await regradeAll(todo(3), judge, { graded }, new AbortController().signal)
+    expect(r).toEqual({ failed: 1 })
     expect(graded.mock.calls).toEqual([
       ['q0', 1, 'a'],
       ['q1', 0.6, 'b'],
-      ['q2', 0, 'c'],
     ])
   })
 
@@ -78,6 +78,19 @@ describe('regradeAll', () => {
     const r = await regradeAll(todo(5), judge, { graded }, new AbortController().signal)
     expect(r).toEqual({ failed: 1 })
     expect(graded.mock.calls.map((c) => c[0]).sort()).toEqual(['q0', 'q2', 'q3', 'q4'])
+  })
+
+  it('counts a stalled call as failed after the timeout', async () => {
+    const graded = vi.fn()
+    // q0 never answers and rejects on abort, as fetch does.
+    const judge = (id: string, _text: string, signal: AbortSignal) =>
+      new Promise<Judgement>((resolve, reject) => {
+        if (id !== 'q0') resolve({ correct: true, feedback: '' })
+        signal.addEventListener('abort', () => reject(new Error('aborted')))
+      })
+    const r = await regradeAll(todo(2), judge, { graded }, new AbortController().signal, 10)
+    expect(r).toEqual({ failed: 1 })
+    expect(graded.mock.calls).toEqual([['q1', 1, '']])
   })
 
   it('keeps at most 3 calls in flight', async () => {
