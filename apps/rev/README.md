@@ -142,6 +142,10 @@ Every route but `/pair` sits behind `Stack.Protected` in `app/_layout.tsx` and n
 device. The session (server URL, device key, optional Cloudflare Access service token) is one
 JSON value in expo-secure-store (Keychain) on iOS and in localStorage on web.
 
+When an exam or mock is submitted, Claude regrades the short answers the pattern checker marked
+wrong and can give partial marks; the saved score updates. A button on the results screen does the
+same for an older attempt, or retries answers that failed.
+
 ## Parallel work: who owns what
 
 Phase D is built by three streams at once. Each owns its folders and edits nothing else.

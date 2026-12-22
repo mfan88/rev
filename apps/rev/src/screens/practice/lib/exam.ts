@@ -29,6 +29,8 @@ export type ExamState = {
   spent: Record<string, number>
   /** Grader feedback per diagram, kept for the review. Absent in older saved exams. */
   feedback?: Record<string, GradeResult>
+  /** Claude's feedback (Markdown) per regraded short answer. Absent in older saved exams. */
+  judged?: Record<string, string>
 }
 
 export type ExamAction =
@@ -40,6 +42,8 @@ export type ExamAction =
   | { type: 'submit'; now: number }
   /** A diagram graded after submit. */
   | { type: 'grade'; id: string; points: number; result?: GradeResult }
+  /** A short answer regraded by Claude after submit. Never lowers the points. */
+  | { type: 'judge'; id: string; points: number; feedback: string }
 
 const live = (items: Item[]) => items.filter((i) => !i.retired)
 
@@ -121,6 +125,13 @@ export function reduce(s: ExamState, a: ExamAction): ExamState {
         ...s,
         points: { ...s.points, [a.id]: clamp01(a.points) },
         feedback: a.result ? { ...s.feedback, [a.id]: a.result } : s.feedback,
+      }
+    case 'judge':
+      if (s.phase !== 'submitted' || !s.ids.includes(a.id)) return s
+      return {
+        ...s,
+        points: { ...s.points, [a.id]: Math.max(s.points[a.id] ?? 0, clamp01(a.points)) },
+        judged: { ...s.judged, [a.id]: a.feedback },
       }
   }
 }

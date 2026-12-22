@@ -99,6 +99,42 @@ describe('exam reducer', () => {
   })
 })
 
+describe('judge', () => {
+  const submitted = () => {
+    let s = reduce(initExam(exam), { type: 'start', now: T0 })
+    s = reduce(s, { type: 'answer', id: 'a1', points: 0.5, value: 'x' })
+    return reduce(s, { type: 'submit', now: T0 + 1000 })
+  }
+
+  it('is ignored while running and for unknown ids', () => {
+    const running = reduce(initExam(exam), { type: 'start', now: T0 })
+    expect(reduce(running, { type: 'judge', id: 'a1', points: 1, feedback: '' })).toBe(running)
+    const s = submitted()
+    expect(reduce(s, { type: 'judge', id: 'nope', points: 1, feedback: '' })).toBe(s)
+  })
+
+  it('never lowers points, clamps them and keeps the feedback', () => {
+    let s = reduce(submitted(), { type: 'judge', id: 'a1', points: 0.2, feedback: 'close' })
+    expect(s.points.a1).toBe(0.5)
+    s = reduce(s, { type: 'judge', id: 'a2', points: 3, feedback: 'yes' })
+    expect(s.points.a2).toBe(1)
+    expect(s.judged).toEqual({ a1: 'close', a2: 'yes' })
+  })
+
+  it('shows the new marks in the score and after a reload', () => {
+    const st = store()
+    // Saved by an older version: no `judged`.
+    st.setItem('k', JSON.stringify(submitted()))
+    const a = createExam(exam, st, 'k', () => T0 + 2000)
+    expect(a.state.judged).toBeUndefined()
+    expect(scoreExam(exam, a.state).earned).toBe(0.5)
+    a.dispatch({ type: 'judge', id: 'a1', points: 0.75, feedback: 'ok' })
+    const b = createExam(exam, st, 'k', () => T0 + 3000)
+    expect(b.state.judged).toEqual({ a1: 'ok' })
+    expect(scoreExam(exam, b.state).earned).toBe(0.75)
+  })
+})
+
 describe('scoreExam', () => {
   it('scores per section and lists missed items', () => {
     let s = reduce(initExam(exam), { type: 'start', now: T0 })
