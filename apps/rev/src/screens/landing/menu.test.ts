@@ -7,6 +7,7 @@ import {
   bootFacts,
   comingUp,
   countDue,
+  emptyLine,
   headline,
   type LandingData,
   MENU_COURSES,
@@ -28,6 +29,8 @@ const data = (over: Partial<LandingData> = {}): LandingData => ({
   courses: [course('PHYS2300')],
   cardsDue: { PHYS2300: 0 },
   assignments: undefined,
+  assignmentsFresh: false,
+  exams: 'known',
   ...over,
 })
 const exams = data({
@@ -131,6 +134,7 @@ describe('assignments ahead', () => {
     const none = data({
       ...exams,
       finals: {},
+      assignmentsFresh: true,
       assignments: [
         assignment('1', '2026-12-25T04:59:00Z', { submitted: true }),
         assignment('2', '2026-12-23T14:59:00Z'),
@@ -171,5 +175,23 @@ it('leaves values that have not loaded out of the boot log', () => {
   expect(bootFacts(data({ cardsDue: undefined }))).toEqual({
     courses: '1 found',
     exams: 'none scheduled',
+  })
+})
+
+describe('with nothing ahead', () => {
+  it('does not call an empty saved list "nothing scheduled" until the server confirms it', () => {
+    const saved = data({ assignments: [] })
+    expect(emptyLine(saved)).toBe('No exams scheduled.')
+    expect(bootFacts(saved).assignments).toBeUndefined()
+    const fresh = { ...saved, assignmentsFresh: true }
+    expect(emptyLine(fresh)).toBe('Nothing scheduled.')
+    expect(bootFacts(fresh).assignments).toBe('none due')
+  })
+
+  it('does not claim there are no exams before the grade courses are known', () => {
+    const failed = data({ exams: 'failed', assignments: [], assignmentsFresh: true })
+    expect(emptyLine(failed)).toBe("Couldn't check what's coming up.")
+    expect(emptyLine({ ...failed, exams: 'loading' })).toBe("Checking what's coming up")
+    expect(bootFacts(failed).exams).toBeUndefined()
   })
 })

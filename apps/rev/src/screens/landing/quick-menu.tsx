@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { radius, space } from '@/theme/tokens'
 import { css, Ink, ink } from './ink'
-import type { Action } from './menu'
+import { type Action, numberedActions } from './menu'
 
 type Props = {
   actions: Action[]
@@ -90,6 +90,7 @@ export function QuickMenu({ actions, numbered, selected, onSelect, onRun }: Prop
     // The page is already in place, so do not scroll to the button.
     rows.current[selected]?.focus({ preventScroll: true })
   }, [selected, id])
+  const keyed = numberedActions(actions)
   const button = (action: Action, i: number) => {
     const on = i === selected
     const fill = action.urgent ? ink.accentDefault : ink.brandPrimary
@@ -120,7 +121,11 @@ export function QuickMenu({ actions, numbered, selected, onSelect, onRun }: Prop
           pressed && styles.pressed,
         ]}
       >
-        <Row action={action} n={numbered ? i + 1 : undefined} selected={on} />
+        <Row
+          action={action}
+          n={numbered && !action.late ? keyed.indexOf(action) + 1 : undefined}
+          selected={on}
+        />
       </Pressable>
     )
   }

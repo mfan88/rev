@@ -9,7 +9,8 @@ type Props = {
   more: number
   /** Said when there is nothing ahead. */
   empty: string
-  onAdd: () => void
+  /** Adds an exam date; left out while it is not known whether there is one. */
+  onAdd?: () => void
 }
 
 /** Dated things ahead, soonest first, or a way to add the first one. */
@@ -18,21 +19,23 @@ export function ComingUp({ items, more, empty, onAdd }: Props) {
     return (
       <View style={styles.empty}>
         <Ink color="textSecondary">{empty}</Ink>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onAdd}
-          // react-native-web also reports `focused`; the RN types do not know it.
-          style={({ pressed, focused }: PressableStateCallbackType & { focused?: boolean }) => [
-            styles.add,
-            css({ outlineStyle: 'none', cursor: 'pointer' }),
-            focused && { borderColor: ink.brandPrimary },
-            pressed && { opacity: 0.8 },
-          ]}
-        >
-          <Ink variant="labelMd" color="textLink">
-            Add an exam date in Grades
-          </Ink>
-        </Pressable>
+        {onAdd && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onAdd}
+            // react-native-web also reports `focused`; the RN types do not know it.
+            style={({ pressed, focused }: PressableStateCallbackType & { focused?: boolean }) => [
+              styles.add,
+              css({ outlineStyle: 'none', cursor: 'pointer' }),
+              focused && { borderColor: ink.brandPrimary },
+              pressed && { opacity: 0.8 },
+            ]}
+          >
+            <Ink variant="labelMd" color="textLink">
+              Add an exam date in Grades
+            </Ink>
+          </Pressable>
+        )}
       </View>
     )
   return (

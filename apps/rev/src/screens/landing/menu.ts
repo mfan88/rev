@@ -36,6 +36,10 @@ export type LandingData = {
   cardsDue: Record<string, number> | undefined
   /** From D2L; undefined when this device has never been told of any list. */
   assignments: Assignment[] | undefined
+  /** Whether the server sent that list this launch, so an empty one can be believed. */
+  assignmentsFresh: boolean
+  /** Exam dates come from the grade courses: known once this device has synced them. */
+  exams: 'loading' | 'known' | 'failed'
 }
 
 export type Action = {
@@ -46,6 +50,8 @@ export type Action = {
   detail?: string
   fact?: string
   urgent?: boolean
+  /** Turned up after the menu was numbered: it has no number, so the others keep theirs. */
+  late?: boolean
   /** Route to open. */
   to: string
   /** The line the console types when this action is selected. */
@@ -159,6 +165,13 @@ export function comingUp(data: LandingData): { items: Upcoming[]; more: number }
   return { items, more: all.length - items.length }
 }
 
+/** What to say when nothing is ahead: only as much as this device really knows. */
+export function emptyLine({ exams, assignmentsFresh }: LandingData): string {
+  if (exams === 'loading') return "Checking what's coming up"
+  if (exams === 'failed') return "Couldn't check what's coming up."
+  return assignmentsFresh ? 'Nothing scheduled.' : 'No exams scheduled.'
+}
+
 export function headline(data: LandingData): Headline {
   const next = ahead(data)[0]
   if (!next) return { text: `WHAT'S NEXT, ${OWNER.toUpperCase()}?`, urgent: false }
@@ -253,6 +266,9 @@ export function quickActions(data: LandingData): Action[] {
   ]
 }
 
+/** The actions the number keys run, in order. */
+export const numberedActions = (actions: Action[]) => actions.filter((a) => !a.late)
+
 /** The only thing to do before this device is paired. */
 export const PAIR_ACTIONS: Action[] = [
   {
@@ -275,8 +291,10 @@ export function bootFacts(data: LandingData): BootFacts {
     const total = data.courses.reduce((n, c) => n + (data.cardsDue?.[c.code] ?? 0), 0)
     out.progress = `${plural(total, 'card')} due`
   }
-  if (data.assignments) out.assignments = `${assignmentsAhead(data).length || 'none'} due`
+  const due = assignmentsAhead(data).length
+  if (due || data.assignmentsFresh) out.assignments = `${due || 'none'} due`
   const next = examsAhead(data)[0]
-  out.exams = next ? `next ${countdown(next.days)}` : 'none scheduled'
+  if (next) out.exams = `next ${countdown(next.days)}`
+  else if (data.exams === 'known') out.exams = 'none scheduled'
   return out
 }

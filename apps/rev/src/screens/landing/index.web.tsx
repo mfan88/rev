@@ -17,8 +17,10 @@ import {
   type BootFacts,
   bootFacts,
   comingUp,
+  emptyLine,
   type Headline as HeadlineModel,
   headline,
+  numberedActions,
   PAIR_ACTIONS,
   quickActions,
 } from './menu'
@@ -95,6 +97,8 @@ type PageProps = {
   upcoming: ReturnType<typeof comingUp>
   /** Said when nothing is coming up. */
   empty?: string
+  /** Whether to offer adding an exam date then. */
+  addExam?: boolean
   facts: BootFacts
   note?: { text: string; error?: boolean }
   onOpen: (to: string) => void
@@ -109,6 +113,7 @@ function Page(props: PageProps) {
     numbered,
     upcoming,
     empty = '',
+    addExam = false,
     facts,
     note,
     onOpen,
@@ -122,10 +127,15 @@ function Page(props: PageProps) {
 
   // Kept by id: the list can grow while it is open, once the courses load.
   const [picked, setPicked] = useState<string>()
-  const selected = Math.max(
-    0,
-    actions.findIndex((a) => a.id === picked),
-  )
+  // A late row comes first but does not take over as the default from under a finger on Return.
+  const known = actions.findIndex((a) => a.id === picked)
+  const selected =
+    known >= 0
+      ? known
+      : Math.max(
+          0,
+          actions.findIndex((a) => !a.late),
+        )
   const call = actions[selected]?.call
   const [calls, setCalls] = useState<string[]>([])
   useEffect(() => {
@@ -164,7 +174,7 @@ function Page(props: PageProps) {
         : e.key === 'Enter' && document.activeElement === document.body
           ? actions[selected]
           : numbered
-            ? actions[n]
+            ? numberedActions(actions)[n]
             : undefined
     if (target) {
       take()
@@ -229,7 +239,11 @@ function Page(props: PageProps) {
                   <Ink variant="codeSm" color="textMuted">
                     {'// coming up'}
                   </Ink>
-                  <ComingUp {...upcoming} empty={empty} onAdd={() => onOpen('/grades')} />
+                  <ComingUp
+                    {...upcoming}
+                    empty={empty}
+                    onAdd={addExam ? () => onOpen('/grades') : undefined}
+                  />
                 </View>
               )}
             </View>
@@ -274,16 +288,17 @@ function Page(props: PageProps) {
 
 function PairedLanding({ onOpen }: Pick<LandingProps, 'onOpen'>) {
   const { data, error, settled } = useLandingData()
-  // Fixed once the menu settles: a first row that turned up later would move every number.
+  // Whether the numbers were given out with a due row: one that turns up later goes without.
   const [dueRow, setDueRow] = useState<boolean>()
   const model = useMemo(
     () => ({
       headline: headline(data),
-      actions: quickActions(settled ? data : { ...data, courses: undefined }).filter(
-        (a) => a.kind !== 'due' || dueRow !== false,
+      actions: quickActions(settled ? data : { ...data, courses: undefined }).map((a) =>
+        a.kind === 'due' && dueRow === false ? { ...a, late: true } : a,
       ),
       upcoming: comingUp(data),
-      empty: data.assignments ? 'Nothing scheduled.' : 'No exams scheduled.',
+      empty: emptyLine(data),
+      addExam: data.exams === 'known',
       facts: bootFacts(data),
     }),
     [data, settled, dueRow],

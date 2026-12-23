@@ -6,6 +6,7 @@ import { useClient } from '@/lib/session-context'
 import { readJson, writeJson } from '@/lib/storage'
 import { useContentStatus } from '@/lib/use-content-status'
 import { useRequest } from '@/lib/use-request'
+import { useGrades } from '../grades/store'
 import type { HomeCourse } from '../home/courses'
 import { useFinals } from '../home/use-finals'
 import { usePins } from '../home/use-pins'
@@ -47,11 +48,15 @@ const ASSIGNMENTS_KEY = 'landing.assignments'
 
 /**
  * D2L assignments: the last list this device got, then the server's. Offline, or with a server
- * that has no `/due` yet, the last list stays. `asked` once the server has answered or failed.
+ * that has no `/due` yet, the last list stays. `asked` once the server has answered or failed,
+ * `fresh` once it has sent a list this launch.
  */
 function useAssignments(synced: number | null) {
   const client = useClient()
-  const [state, setState] = useState<{ list?: Assignment[]; asked: boolean }>({ asked: false })
+  const [state, setState] = useState<{ list?: Assignment[]; asked: boolean; fresh: boolean }>({
+    asked: false,
+    fresh: false,
+  })
   // A completed sync means the server is back: ask again.
   useEffect(() => {
     const abort = new AbortController()
@@ -63,7 +68,7 @@ function useAssignments(synced: number | null) {
       const res = await client.due(signal).catch(() => undefined)
       if (signal.aborted) return
       const list = Array.isArray(res?.assignments) ? res.assignments : undefined
-      setState((s) => ({ list: list ?? s.list, asked: true }))
+      setState((s) => ({ list: list ?? s.list, asked: true, fresh: s.fresh || !!list }))
       if (list) void writeJson(ASSIGNMENTS_KEY, list)
     }
     void load()
@@ -118,10 +123,22 @@ export function useLandingData(): { data: LandingData; error?: Error; settled: b
   }, [client, synced])
   const courses = index.data
   const cardsDue = useCardsDue(courses)
-  const { list: assignments, asked } = useAssignments(synced)
+  const { list: assignments, asked, fresh: assignmentsFresh } = useAssignments(synced)
+  const grades = useGrades()
+  const exams =
+    grades.synced !== null ? 'known' : grades.status === 'offline' ? 'failed' : 'loading'
   const data = useMemo(
-    () => ({ now, finals, pins, courses, cardsDue, assignments }),
-    [now, finals, pins, courses, cardsDue, assignments],
+    (): LandingData => ({
+      now,
+      finals,
+      pins,
+      courses,
+      cardsDue,
+      assignments,
+      assignmentsFresh,
+      exams,
+    }),
+    [now, finals, pins, courses, cardsDue, assignments, assignmentsFresh, exams],
   )
   return { data, error: index.error, settled: useSettled(!!courses, !!cardsDue && asked) }
 }
