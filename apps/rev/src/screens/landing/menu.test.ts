@@ -157,6 +157,10 @@ describe('midterms', () => {
       when: 'Mon, Feb 1 · 4:30 PM · AHB-1R40',
       countdown: 'in 2 days',
     })
+    expect(comingUp(only)?.items.map((i) => i.when)).toEqual([
+      'Mon, Feb 1 · 4:30 PM · AHB-1R40',
+      'Wed, Mar 10 · 4:30 PM · AHB-1R40',
+    ])
     expect(headline(only)).toMatchObject({
       text: 'MIDTERM IN 2 DAYS',
       caption: 'PHYS 2300 · Quantum Computation · 4:30 PM · AHB-1R40',
@@ -171,11 +175,13 @@ describe('midterms', () => {
 
   it('drops one when its lecture ends, even if it was also typed in as the final', () => {
     const finals = { PHYS2300: { date: '2027-02-01' } }
-    expect(titles(at('2027-02-01T17:00:00-05:00', { finals }))).toEqual([
+    expect(titles(at('2027-02-01T17:29:00-05:00', { finals }))).toEqual([
       'PHYS 2300 Midterm I',
       'PHYS 2300 Midterm II',
     ])
     expect(titles(at('2027-02-01T17:30:00-05:00', { finals }))).toEqual(['PHYS 2300 Midterm II'])
+    expect(titles(at('2027-03-10T17:29:00-05:00'))).toEqual(['PHYS 2300 Midterm II'])
+    expect(titles(at('2027-03-10T17:30:00-05:00'))).toEqual([])
   })
 
   it('lists a real final beside them under its own id', () => {
