@@ -136,11 +136,16 @@ Rules:
 | `/tutor?course=&section=&item=&q=` | `app/tutor.tsx` (form sheet) | `screens/tutor` (04 · AI tutor, 12:212) |
 | `/grades` | `app/grades/index.tsx` | `screens/grades` (06 · At a glance, 14:319) |
 | `/grades/[id]` | `app/grades/[id].tsx` | `screens/course-grade` (07 · Course detail, 15:409) |
-| `/welcome` | `app/welcome.tsx` | `screens/landing` (Review Web "00 · Landing"; wide web only, once per launch) |
+| `/welcome` | `app/welcome.tsx` | `screens/landing` (wide web only, once per launch; see below) |
 
 Every route but `/pair` sits behind `Stack.Protected` in `app/_layout.tsx` and needs a paired
 device. The session (server URL, device key, optional Cloudflare Access service token) is one
 JSON value in expo-secure-store (Keychain) on iOS and in localStorage on web.
+
+The landing is a ring of flashcards turning around the word "rev". `ring.ts` holds the motion math,
+`card-ring.web.tsx` draws it with CSS 3D transforms from one animation frame loop, and `faces.tsx`
+has the line drawings. Dragging spins the ring; the Enter button or the Return key leaves. With
+Reduce Motion on, it is a still picture.
 
 When an exam or mock is submitted, Claude regrades the short answers the pattern checker marked
 wrong and can give partial marks; the saved score updates. A button on the results screen does the
