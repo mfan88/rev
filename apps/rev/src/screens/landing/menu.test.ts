@@ -1,0 +1,109 @@
+import type { Item } from '@review/schema'
+import { describe, expect, it } from 'vitest'
+import type { CardState } from '@/lib/progress'
+import type { HomeCourse } from '../home/courses'
+import {
+  bootFacts,
+  comingUp,
+  countDue,
+  headline,
+  type LandingData,
+  MENU_COURSES,
+  quickActions,
+} from './menu'
+
+const now = new Date('2026-12-23T10:00:00-05:00')
+const course = (code: string, counts: Partial<HomeCourse['counts']> = {}): HomeCourse => ({
+  code,
+  title: code,
+  updated: '2026-12-01T00:00:00.000Z',
+  term: 'Fall 2026',
+  counts: { sections: 4, cards: 10, practice: 10, diagrams: 0, exams: 0, ...counts },
+})
+const data = (over: Partial<LandingData> = {}): LandingData => ({
+  now,
+  finals: {},
+  pins: [],
+  courses: [course('PHYS2300')],
+  cardsDue: { PHYS2300: 0 },
+  ...over,
+})
+const exams = data({
+  courses: [course('SE3316'), course('SE3310'), course('SE3352')],
+  finals: {
+    SE3316: { date: '2026-12-26', time: '14:00', room: 'IGAB ON010' },
+    SE3310: { date: '2026-12-23', time: '15:00' },
+    MATH1600: { date: '2026-12-24' },
+  },
+  cardsDue: { SE3316: 5, SE3310: 0, SE3352: 9 },
+})
+
+describe('quickActions', () => {
+  it('offers the soonest exam first, ahead of a course with more cards due', () => {
+    expect(quickActions(exams)[0]).toMatchObject({
+      kind: 'due',
+      to: '/course/SE3310/practice',
+      fact: 'today',
+      urgent: true,
+    })
+  })
+
+  it('falls back to the course with the most cards due, and to no due action at all', () => {
+    const two = [course('PHYS2300'), course('SE3352')]
+    const due = quickActions(data({ courses: two, cardsDue: { PHYS2300: 1, SE3352: 9 } }))
+    expect(due[0]).toMatchObject({ title: 'Review 9 cards', to: '/course/SE3352/cards' })
+    expect(quickActions(data()).map((a) => a.kind)).toEqual(['course', 'link', 'link'])
+  })
+
+  it('lists pinned courses first and stops at the limit', () => {
+    const many = ['AB1000', 'AB1001', 'AB1002', 'AB1003', 'AB1004', 'AB1005', 'AB1006']
+    const actions = quickActions(data({ courses: many.map((c) => course(c)), pins: ['AB1006'] }))
+    const listed = actions.filter((a) => a.kind === 'course')
+    expect(listed).toHaveLength(MENU_COURSES)
+    expect(listed[0]?.id).toBe('AB1006')
+  })
+
+  it('still offers Home and Grades before or without a course list', () => {
+    const actions = quickActions(data({ courses: undefined, cardsDue: undefined }))
+    expect(actions.map((a) => a.to)).toEqual(['/', '/grades'])
+  })
+
+  it('gives each course one true fact', () => {
+    const empty = course('MATH1600', { sections: 0, cards: 0, practice: 0 })
+    const facts = quickActions(
+      data({ courses: [course('PHYS2300'), empty], cardsDue: { PHYS2300: 1 } }),
+    ).filter((a) => a.kind === 'course')
+    expect(facts.map((a) => a.fact)).toEqual(['1 card due', 'No material yet'])
+  })
+})
+
+describe('exams ahead', () => {
+  it('lists only visible courses, soonest first', () => {
+    expect(comingUp(exams).map((e) => [e.title, e.countdown])).toEqual([
+      ['SE 3310 final', 'today'],
+      ['SE 3316 final', 'in 3 days'],
+    ])
+  })
+
+  it('puts the next exam in the headline, or asks what is next', () => {
+    expect(headline(exams).text).toBe('FINAL TODAY')
+    expect(headline(data())).toEqual({ text: "WHAT'S NEXT, MARCUS?", urgent: false })
+  })
+})
+
+it('counts studied cards that are due, not new ones', () => {
+  const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }] as Item[]
+  const states = new Map([
+    ['a', { due: 5 } as CardState],
+    ['b', { due: 50 } as CardState],
+  ])
+  expect(countDue(items, states, 10)).toBe(1)
+})
+
+it('leaves values that have not loaded out of the boot log', () => {
+  expect(bootFacts(data({ courses: undefined }))).toEqual({})
+  expect(bootFacts(data({ cardsDue: undefined }))).toEqual({
+    courses: '1 found',
+    exams: 'none scheduled',
+  })
+})

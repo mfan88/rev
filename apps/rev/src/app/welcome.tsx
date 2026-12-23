@@ -1,4 +1,5 @@
-import { Redirect, useRouter } from 'expo-router'
+import { type Href, Redirect, useRouter } from 'expo-router'
+import { useCallback, useRef } from 'react'
 import { markLandingSeen } from '@/components/desktop'
 import { useLayout } from '@/hooks/use-layout'
 import { useSession } from '@/lib/session-context'
@@ -8,13 +9,19 @@ export default function WelcomeRoute() {
   const router = useRouter()
   const { status } = useSession()
   const { wide } = useLayout()
-  if (!wide) return <Redirect href={status === 'paired' ? '/' : '/pair'} />
-  return (
-    <Landing
-      onEnter={() => {
-        markLandingSeen()
-        router.replace(status === 'paired' ? '/' : '/pair')
-      }}
-    />
+  const left = useRef(false)
+  const open = useCallback(
+    (to: string) => {
+      if (left.current) return
+      left.current = true
+      markLandingSeen()
+      if (status !== 'paired') return router.replace('/pair')
+      // Home goes underneath, so Back from the opened screen lands there.
+      router.replace('/')
+      if (to !== '/') router.push(to as Href)
+    },
+    [router, status],
   )
+  if (!wide) return <Redirect href={status === 'paired' ? '/' : '/pair'} />
+  return <Landing paired={status === 'paired'} onOpen={open} />
 }
