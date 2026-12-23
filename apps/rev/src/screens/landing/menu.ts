@@ -7,7 +7,9 @@ import type { Item } from '@review/schema'
 import { type CardMap, isDue } from '@/lib/progress'
 import {
   daysToFinal,
+  type Final,
   type Finals,
+  finalDay,
   finalEndsAt,
   finalLabel,
   finalStartsAt,
@@ -15,6 +17,7 @@ import {
   groupCourses,
   type HomeCourse,
   lookOf,
+  type Midterm,
   OWNER,
   spacedCode,
 } from '../home/courses'
@@ -29,6 +32,7 @@ const URGENT_DAYS = 3
 export type LandingData = {
   now: Date
   finals: Finals
+  midterms: Midterm[]
   pins: string[]
   /** Undefined until the course list has loaded. */
   courses: HomeCourse[] | undefined
@@ -106,17 +110,39 @@ type Dated = {
   days: number
   /** The assignment, or undefined for an exam. */
   assignment?: Assignment
+  /** The exam's date, time and room, or undefined for an assignment. */
+  exam?: Final
+  /** The midterm's name; undefined for a final. */
+  midterm?: string
 }
 
 const soonestFirst = (a: Dated, b: Dated) => a.at - b.at
 
-function examsAhead({ courses = [], finals, now }: LandingData): Dated[] {
+/** An exam's start, or the end of its day when it has no time. */
+const examAt = (e: Final) => (e.time ? finalStartsAt : finalEndsAt)(e).getTime()
+
+/**
+ * Finals and midterms of visible courses that are not over. A final saved on a midterm's date is
+ * that midterm typed in as the course's exam, so only the midterm counts, even once it is over.
+ */
+function examsAhead({ courses = [], finals, midterms, now }: LandingData): Dated[] {
   return courses
     .flatMap((course) => {
+      const own = midterms.filter((m) => m.course === course.code)
+      const out: Dated[] = own
+        .filter((m) => now.getTime() < finalEndsAt(m, m.hours).getTime())
+        .map((m) => ({
+          course,
+          exam: m,
+          midterm: m.name,
+          at: examAt(m),
+          days: daysUntil(finalDay(m), now),
+        }))
       const final = finals[course.code]
       const days = daysToFinal(course.code, now, finals)
-      if (!final || days === null || days < 0) return []
-      return [{ course, days, at: (final.time ? finalStartsAt : finalEndsAt)(final).getTime() }]
+      if (final && days !== null && days >= 0 && !own.some((m) => m.date === final.date))
+        out.push({ course, exam: final, days, at: examAt(final) })
+      return out
     })
     .sort(soonestFirst)
 }
@@ -139,6 +165,9 @@ const ahead = (data: LandingData) =>
 const countdownOf = (d: Dated, now: Date) =>
   d.assignment ? timeLeft(new Date(d.at), now) : countdown(d.days)
 
+/** The exam as the finals helpers take it, for their labels. */
+const asFinals = (d: Dated): Finals => (d.exam ? { [d.course.code]: d.exam } : {})
+
 /** The rundown and how many more there are; null until the courses are known. */
 export function comingUp(data: LandingData): { items: Upcoming[]; more: number } | null {
   // "Nothing scheduled" would be a guess.
@@ -153,11 +182,11 @@ export function comingUp(data: LandingData): { items: Upcoming[]; more: number }
       day: 'numeric',
     })
     return {
-      id: d.assignment?.id ?? d.course.code,
-      title: d.assignment?.title ?? `${code} final`,
+      id: d.assignment?.id ?? (d.midterm ? `${d.course.code} ${d.midterm}` : d.course.code),
+      title: d.assignment?.title ?? `${code} ${d.midterm ?? 'final'}`,
       when: d.assignment
         ? `${code} · ${day} · ${clock(due)}`
-        : (finalLabel(d.course.code, data.finals) ?? '').replace(/^Final · /, ''),
+        : (finalLabel(d.course.code, asFinals(d)) ?? '').replace(/^Final · /, ''),
       countdown: countdownOf(d, data.now),
       urgent: d.days <= URGENT_DAYS,
     }
@@ -178,11 +207,11 @@ export function headline(data: LandingData): Headline {
   const { course, days, assignment } = next
   const code = spacedCode(course.code)
   return {
-    text: `${assignment ? 'DUE' : 'FINAL'} ${countdown(days).toUpperCase()}`,
+    text: `${assignment ? 'DUE' : next.midterm ? 'MIDTERM' : 'FINAL'} ${countdown(days).toUpperCase()}`,
     // The title comes last: the headline cuts a caption that does not fit.
     caption: (assignment
       ? [code, clock(new Date(next.at)), assignment.title]
-      : [code, lookOf(course).short, finalWhere(course.code, data.finals)]
+      : [code, lookOf(course).short, finalWhere(course.code, asFinals(next))]
     )
       .filter(Boolean)
       .join(' · '),
@@ -211,7 +240,7 @@ function dueSoonest(data: LandingData): Action | undefined {
     return {
       id: 'due',
       kind: 'due',
-      title: `Practice for the ${spacedCode(code)} final`,
+      title: `Practice for the ${spacedCode(code)} ${next.midterm ?? 'final'}`,
       detail: lookOf(next.course).short,
       fact,
       urgent,
@@ -235,7 +264,10 @@ function dueSoonest(data: LandingData): Action | undefined {
 
 function factOf(c: HomeCourse, data: LandingData): string {
   const next = ahead({ ...data, courses: [c] })[0]
-  if (next) return `${next.assignment ? 'Due' : 'Final'} ${countdownOf(next, data.now)}`
+  if (next) {
+    const what = next.assignment ? 'Due' : next.midterm ? 'Midterm' : 'Final'
+    return `${what} ${countdownOf(next, data.now)}`
+  }
   const due = data.cardsDue?.[c.code]
   if (due) return `${plural(due, 'card')} due`
   const { sections, practice, cards } = c.counts
@@ -251,7 +283,9 @@ export function keepOrder(courses: HomeCourse[], shown: string[]): HomeCourse[] 
 
 /** The quick menu. `shown` is the course rows it already lists, whose order must not change. */
 export function quickActions(data: LandingData, shown: string[] = []): Action[] {
-  const grouped = groupCourses(data.courses ?? [], data.pins, data.now, data.finals)
+  // Each course's soonest exam, midterm or final: reversed, so the soonest is the entry that stays.
+  const soonest: Finals = Object.assign({}, ...examsAhead(data).reverse().map(asFinals))
+  const grouped = groupCourses(data.courses ?? [], data.pins, data.now, soonest)
   const ordered = keepOrder(
     grouped.flatMap((s) => s.courses),
     shown,

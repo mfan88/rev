@@ -2,7 +2,7 @@ import type { Assignment } from '@review/api'
 import type { Item } from '@review/schema'
 import { describe, expect, it } from 'vitest'
 import type { CardState } from '@/lib/progress'
-import type { HomeCourse } from '../home/courses'
+import { type HomeCourse, MIDTERMS } from '../home/courses'
 import {
   type Action,
   bootFacts,
@@ -27,6 +27,7 @@ const course = (code: string, counts: Partial<HomeCourse['counts']> = {}): HomeC
 const data = (over: Partial<LandingData> = {}): LandingData => ({
   now,
   finals: {},
+  midterms: [],
   pins: [],
   courses: [course('PHYS2300')],
   cardsDue: { PHYS2300: 0 },
@@ -129,6 +130,75 @@ describe('exams ahead', () => {
   it('puts the next exam in the headline, or asks what is next', () => {
     expect(headline(exams).text).toBe('FINAL TODAY')
     expect(headline(data())).toEqual({ text: "WHAT'S NEXT, MARCUS?", urgent: false })
+  })
+})
+
+describe('midterms', () => {
+  const at = (when: string, over: Partial<LandingData> = {}) =>
+    data({ now: new Date(when), midterms: MIDTERMS, ...over })
+  const jan = (over: Partial<LandingData> = {}) => at('2027-01-30T10:00:00-05:00', over)
+  const titles = (d: LandingData) => comingUp(d)?.items.map((i) => i.title)
+
+  it('lists them as dated exams between assignments, with their own wording', () => {
+    const d = jan({
+      assignments: [
+        assignment('2', '2027-02-05T12:00:00-05:00', { course: 'PHYS2300' }),
+        assignment('1', '2027-01-31T12:00:00-05:00', { course: 'PHYS2300' }),
+      ],
+    })
+    expect(titles(d)).toEqual([
+      'Assignment 1',
+      'PHYS 2300 Midterm I',
+      'Assignment 2',
+      'PHYS 2300 Midterm II',
+    ])
+    const only = jan()
+    expect(comingUp(only)?.items[0]).toMatchObject({
+      when: 'Mon, Feb 1 · 4:30 PM · AHB-1R40',
+      countdown: 'in 2 days',
+    })
+    expect(comingUp(only)?.items.map((i) => i.when)).toEqual([
+      'Mon, Feb 1 · 4:30 PM · AHB-1R40',
+      'Wed, Mar 10 · 4:30 PM · AHB-1R40',
+    ])
+    expect(headline(only)).toMatchObject({
+      text: 'MIDTERM IN 2 DAYS',
+      caption: 'PHYS 2300 · Quantum Computation · 4:30 PM · AHB-1R40',
+    })
+    expect(quickActions(only)[0]).toMatchObject({
+      title: 'Practice for the PHYS 2300 Midterm I',
+      to: '/course/PHYS2300/practice',
+    })
+    expect(quickActions(only)[1]?.fact).toBe('Midterm in 2 days')
+    expect(bootFacts(only).exams).toBe('next in 2 days')
+  })
+
+  it('drops one when its lecture ends, even if it was also typed in as the final', () => {
+    const finals = { PHYS2300: { date: '2027-02-01' } }
+    expect(titles(at('2027-02-01T17:29:00-05:00', { finals }))).toEqual([
+      'PHYS 2300 Midterm I',
+      'PHYS 2300 Midterm II',
+    ])
+    expect(titles(at('2027-02-01T17:30:00-05:00', { finals }))).toEqual(['PHYS 2300 Midterm II'])
+    expect(titles(at('2027-03-10T17:29:00-05:00'))).toEqual(['PHYS 2300 Midterm II'])
+    expect(titles(at('2027-03-10T17:30:00-05:00'))).toEqual([])
+  })
+
+  it('lists a real final beside them under its own id', () => {
+    const items = comingUp(jan({ finals: { PHYS2300: { date: '2027-04-20' } } }))?.items ?? []
+    expect(items.map((i) => i.title)).toEqual([
+      'PHYS 2300 Midterm I',
+      'PHYS 2300 Midterm II',
+      'PHYS 2300 final',
+    ])
+    expect(new Set(items.map((i) => i.id)).size).toBe(3)
+  })
+
+  it('orders a course by its midterm, and lists none for a hidden course', () => {
+    const two = [course('SE3352'), course('PHYS2300')]
+    const rows = quickActions(jan({ courses: two })).filter((a) => a.kind === 'course')
+    expect(rows.map((a) => a.id)).toEqual(['PHYS2300', 'SE3352'])
+    expect(titles(jan({ courses: [course('SE3352')] }))).toEqual([])
   })
 })
 

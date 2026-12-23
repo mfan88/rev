@@ -46,6 +46,39 @@ export const FINALS: Finals = {
   SE3351: { date: '2026-12-22', time: '18:15', room: 'AHB-3B15' },
 }
 
+export type Midterm = {
+  course: string
+  name: string
+  date: string
+  time?: string
+  room?: string
+  hours?: number
+}
+
+/**
+ * Built-in midterm dates, shown on the landing only; kept apart from the finals. PHYS 2300 is from
+ * the Winter 2027 course outline, p. 3–4: 45 minutes in the regular 4:30–5:30 PM lecture, so the
+ * time is the lecture's start and the midterm is over when the lecture ends (17:30 Toronto).
+ */
+export const MIDTERMS: Midterm[] = [
+  {
+    course: 'PHYS2300',
+    name: 'Midterm I',
+    date: '2027-02-01',
+    time: '16:30',
+    room: 'AHB-1R40',
+    hours: 1,
+  },
+  {
+    course: 'PHYS2300',
+    name: 'Midterm II',
+    date: '2027-03-10',
+    time: '16:30',
+    room: 'AHB-1R40',
+    hours: 1,
+  },
+]
+
 /** A grade course's code ("SE 3309A") as a pack code ("SE3309"), or null when it is not one. */
 export function packCode(gradeCode: string): string | null {
   const m = gradeCode
@@ -145,11 +178,11 @@ export const FINAL_HOURS = 3
 export const finalStartsAt = (f: Final) => zonedTime(f.date, f.time)
 
 /**
- * When a final is over: its start time plus `FINAL_HOURS`, or the end of its day in
- * `EXAM_TIME_ZONE` when only the date is known.
+ * When a final is over: its start time plus `hours`, or the end of its day in `EXAM_TIME_ZONE`
+ * when only the date is known. A midterm passes its own shorter `hours`.
  */
-export function finalEndsAt(f: Final): Date {
-  if (f.time) return new Date(finalStartsAt(f).getTime() + FINAL_HOURS * 3_600_000)
+export function finalEndsAt(f: Final, hours = FINAL_HOURS): Date {
+  if (f.time) return new Date(finalStartsAt(f).getTime() + hours * 3_600_000)
   const [y, m, d] = ymdParts(f.date)
   const next = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)
   return zonedTime(next)
@@ -186,7 +219,7 @@ export function msToNextFinalsChange(finals: Finals, now: Date): number {
  * The final's day on the device's calendar: the day its start falls on there when the time is
  * known, else the written date.
  */
-const finalDay = (f: Final) => (f.time ? startOfDay(finalStartsAt(f)) : dayOf(f.date))
+export const finalDay = (f: Final) => (f.time ? startOfDay(finalStartsAt(f)) : dayOf(f.date))
 
 /** Days from today to the final: 0 = today, -1 = over (written or past its end), null = unknown. */
 export function daysToFinal(code: string, now: Date, finals: Finals = FINALS): number | null {
