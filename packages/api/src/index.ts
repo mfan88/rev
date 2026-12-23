@@ -99,6 +99,16 @@ export type Job = {
   /** What the run added, once it is done. */
   summary: string | null
 }
+/** An assignment with a due date on D2L. */
+export type Assignment = {
+  id: string
+  /** Pack code, such as `PHYS2300`. */
+  course: string
+  title: string
+  /** ISO time in UTC. */
+  due: string
+  submitted: boolean
+}
 /** A file to upload: a Blob needs a name, a File carries its own. */
 export type UploadFile = File | { name: string; blob: Blob }
 /** A pack file: `notModified` when the server matched `etag`, so the cached copy is current. */
@@ -287,6 +297,9 @@ export function createClient(opts: ClientOptions) {
     },
     judge: (course: string, itemId: string, answer: string, signal?: AbortSignal) =>
       json<Judgement>('/judge', body('POST', { course, itemId, answer }, signal)),
+
+    /** D2L assignments with a due date, soonest first; recently past ones are included. */
+    due: (signal?: AbortSignal) => json<{ assignments: Assignment[] }>('/due', { signal }),
 
     /** Events received after `since`; keep `now` as the next cursor. */
     progress: (since = 0) =>
