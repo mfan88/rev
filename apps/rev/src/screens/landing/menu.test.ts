@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { CardState } from '@/lib/progress'
 import type { HomeCourse } from '../home/courses'
 import {
+  type Action,
   bootFacts,
   comingUp,
   countDue,
@@ -11,6 +12,7 @@ import {
   headline,
   type LandingData,
   MENU_COURSES,
+  numberedActions,
   quickActions,
 } from './menu'
 
@@ -79,6 +81,36 @@ describe('quickActions', () => {
       data({ courses: [course('PHYS2300'), empty], cardsDue: { PHYS2300: 1 } }),
     ).filter((a) => a.kind === 'course')
     expect(facts.map((a) => a.fact)).toEqual(['1 card due', 'No material yet'])
+  })
+})
+
+describe('a menu that is already numbered', () => {
+  const before = data({ courses: ['AB1000', 'AB1001', 'AB1002'].map((c) => course(c)) })
+  const rows = (actions: Action[]) => actions.filter((a) => a.kind === 'course').map((a) => a.id)
+  const shown = rows(quickActions(before))
+
+  it('keeps its course order when an exam date comes late, and adds the due row on top', () => {
+    const after = { ...before, finals: { AB1002: { date: '2026-12-26' } } }
+    expect(rows(quickActions(after))).toEqual(['AB1002', 'AB1000', 'AB1001'])
+    const actions = quickActions(after, shown)
+    expect(actions.map((a) => a.id)).toEqual(['due', ...shown, 'home', 'grades'])
+    expect(actions[3]?.fact).toBe('Final in 3 days')
+    const numbered = numberedActions(
+      actions.map((a) => (a.kind === 'due' ? { ...a, late: true } : a)),
+    )
+    expect(numbered.map((a) => a.id)).toEqual(quickActions(before).map((a) => a.id))
+  })
+
+  it('drops a removed course and adds new ones last, up to the limit', () => {
+    const codes = ['AB0001', 'AB0002', 'AB0003', 'AB0004', 'AB1000', 'AB1002']
+    const after = { ...before, courses: codes.map((c) => course(c)), pins: ['AB0004'] }
+    expect(rows(quickActions(after, shown))).toEqual([
+      'AB1000',
+      'AB1002',
+      'AB0004',
+      'AB0001',
+      'AB0002',
+    ])
   })
 })
 

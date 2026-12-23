@@ -290,10 +290,12 @@ function PairedLanding({ onOpen }: Pick<LandingProps, 'onOpen'>) {
   const { data, error, settled } = useLandingData()
   // Whether the numbers were given out with a due row: one that turns up later goes without.
   const [dueRow, setDueRow] = useState<boolean>()
+  // The course rows as numbered: data that comes later, such as an exam date, does not reorder them.
+  const [shown, setShown] = useState<string[]>([])
   const model = useMemo(
     () => ({
       headline: headline(data),
-      actions: quickActions(settled ? data : { ...data, courses: undefined }).map((a) =>
+      actions: quickActions(settled ? data : { ...data, courses: undefined }, shown).map((a) =>
         a.kind === 'due' && dueRow === false ? { ...a, late: true } : a,
       ),
       upcoming: comingUp(data),
@@ -301,10 +303,13 @@ function PairedLanding({ onOpen }: Pick<LandingProps, 'onOpen'>) {
       addExam: data.exams === 'known',
       facts: bootFacts(data),
     }),
-    [data, settled, dueRow],
+    [data, settled, dueRow, shown],
   )
-  if (settled && data.courses?.length && dueRow === undefined)
-    setDueRow(model.actions[0]?.kind === 'due')
+  if (settled && data.courses?.length) {
+    if (dueRow === undefined) setDueRow(model.actions[0]?.kind === 'due')
+    const rows = model.actions.filter((a) => a.kind === 'course').map((a) => a.id)
+    if (rows.join() !== shown.join()) setShown(rows)
+  }
   const note = error
     ? { text: `Couldn't load your courses: ${error.message}`, error: true }
     : data.courses?.length === 0

@@ -103,7 +103,7 @@ function useSettled(from: boolean, ready: boolean) {
 
 /**
  * Everything the landing shows about a paired device, from its offline copy. `settled` once the
- * list of actions will not change by itself any more.
+ * menu can be numbered; what comes later, such as exam dates, must not renumber it.
  */
 export function useLandingData(): { data: LandingData; error?: Error; settled: boolean } {
   const client = useClient()

@@ -243,9 +243,18 @@ function factOf(c: HomeCourse, data: LandingData): string {
   return practice || cards ? plural(practice + cards, 'question') : 'No material yet'
 }
 
-export function quickActions(data: LandingData): Action[] {
-  const ordered = groupCourses(data.courses ?? [], data.pins, data.now, data.finals).flatMap(
-    (s) => s.courses,
+/** Courses already listed (`shown`, by code) stay in that order; the others follow in their own. */
+export function keepOrder(courses: HomeCourse[], shown: string[]): HomeCourse[] {
+  const kept = shown.flatMap((code) => courses.find((c) => c.code === code) ?? [])
+  return [...kept, ...courses.filter((c) => !shown.includes(c.code))]
+}
+
+/** The quick menu. `shown` is the course rows it already lists, whose order must not change. */
+export function quickActions(data: LandingData, shown: string[] = []): Action[] {
+  const grouped = groupCourses(data.courses ?? [], data.pins, data.now, data.finals)
+  const ordered = keepOrder(
+    grouped.flatMap((s) => s.courses),
+    shown,
   )
   const due = dueSoonest(data)
   return [
