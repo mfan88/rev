@@ -7,7 +7,7 @@ import { readJson, writeJson } from '@/lib/storage'
 import { useContentStatus } from '@/lib/use-content-status'
 import { useRequest } from '@/lib/use-request'
 import { useGrades } from '../grades/store'
-import type { HomeCourse } from '../home/courses'
+import { type HomeCourse, MIDTERMS } from '../home/courses'
 import { useFinals } from '../home/use-finals'
 import { usePins } from '../home/use-pins'
 import { countDue, type LandingData } from './menu'
@@ -131,6 +131,7 @@ export function useLandingData(): { data: LandingData; error?: Error; settled: b
     (): LandingData => ({
       now,
       finals,
+      midterms: MIDTERMS,
       pins,
       courses,
       cardsDue,
