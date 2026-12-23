@@ -84,7 +84,9 @@ function dated({ courses = [], finals, now }: LandingData): Dated[] {
     .sort((a, b) => at(a.course).localeCompare(at(b.course)))
 }
 
-export function comingUp(data: LandingData): Upcoming[] {
+/** Null until the courses are known: "nothing scheduled" would be a guess. */
+export function comingUp(data: LandingData): Upcoming[] | null {
+  if (!data.courses) return null
   return dated(data).map(({ course, days }) => ({
     id: course.code,
     title: `${spacedCode(course.code)} final`,

@@ -8,9 +8,15 @@ import type { Headline as Model } from './menu'
 const MAX_CELL = 18
 const GRID = 18
 const SWEEP_MS = 7000
-const FRAGMENT_MS = 9000
+/** Two sweeps, ending with the bar across the middle of the text; then the stage stays still. */
+const SETTLE_MS = SWEEP_MS * (2 + (Math.PI / 2 - 0.6) / (Math.PI * 2))
+/** Set so that every fragment is typed out and in view when the stage settles. */
+const FRAGMENT_MS = SETTLE_MS / 2.2
+const FRAGMENT_STEP = 0.11
 /** About 30 frames a second is enough for the slow idle motion. */
 const FRAME_MS = 32
+/** Milliseconds per caption character. */
+const CAPTION_STEP = 14
 const PAD_X = 60
 const CAPTION = 40
 /** Room above and below the text inside the frame, and around the frame; less on a short stage. */
@@ -83,7 +89,6 @@ function runStage(canvas: HTMLCanvasElement, box: HTMLElement, model: Model, sti
   const lit = model.urgent ? ink.accentOnSubtle : ink.brandOnSubtle
   const glow = model.urgent ? ink.accentDefault : ink.brandPrimary
   const settled = decodeMs(model.text)
-  const started = performance.now()
   let w = 0
   let h = 0
   let dpr = 1
@@ -92,7 +97,11 @@ function runStage(canvas: HTMLCanvasElement, box: HTMLElement, model: Model, sti
   let baseText = ''
   let bright: ReturnType<typeof newLayer> | undefined
   let raf = 0
+  /** Time of the last painted frame, 0 when the clock is stopped. */
   let last = 0
+  /** How long the stage has been playing. */
+  let elapsed = 0
+  let away = !document.hasFocus()
 
   const paint = (t: number) => {
     if (!layout || w < 2 || h < 2) return
@@ -175,7 +184,7 @@ function runStage(canvas: HTMLCanvasElement, box: HTMLElement, model: Model, sti
       const clear =
         y < frame.y - 12 || y > frame.y + frame.h + 12 || x + wide < x0 - 12 || x > x1 + 12
       if (!clear) return
-      const beat = still ? 0.5 : (t / FRAGMENT_MS + i * 0.37) % 1
+      const beat = still ? 0.5 : (t / FRAGMENT_MS + i * FRAGMENT_STEP) % 1
       const chars = Math.ceil(code.length * Math.min(1, beat / 0.12))
       const fade = beat > 0.8 ? 1 - (beat - 0.8) / 0.2 : 1
       ctx.fillStyle = ink.codeComment
@@ -203,7 +212,9 @@ function runStage(canvas: HTMLCanvasElement, box: HTMLElement, model: Model, sti
     }
 
     if (model.caption) {
-      const chars = still ? model.caption.length : Math.floor(Math.max(0, t - settled * 0.6) / 14)
+      const chars = still
+        ? model.caption.length
+        : Math.floor(Math.max(0, t - settled * 0.6) / CAPTION_STEP)
       ctx.font = `13px ${fonts.mono}`
       ctx.textAlign = 'center'
       ctx.fillStyle = lit
@@ -211,11 +222,28 @@ function runStage(canvas: HTMLCanvasElement, box: HTMLElement, model: Model, sti
     }
   }
 
+  /** When the text and its caption are readable; the stage never stops before that. */
+  const readable = settled + (model.caption?.length ?? 0) * CAPTION_STEP
   const tick = (now: number) => {
-    raf = requestAnimationFrame(tick)
-    if (now - last < FRAME_MS) return
-    last = now
-    paint(now - started)
+    raf = 0
+    if (!last || now - last >= FRAME_MS) {
+      // A long gap (a hidden window) does not skip ahead.
+      elapsed = Math.min(SETTLE_MS, elapsed + (last ? Math.min(now - last, 100) : 0))
+      last = now
+      paint(elapsed)
+    }
+    if (elapsed >= SETTLE_MS || (away && elapsed > readable)) last = 0
+    else raf = requestAnimationFrame(tick)
+  }
+  const play = () => {
+    if (!still && !raf && elapsed < SETTLE_MS) raf = requestAnimationFrame(tick)
+  }
+  const onBlur = () => {
+    away = true
+  }
+  const onFocus = () => {
+    away = false
+    play()
   }
 
   const measure = () => {
@@ -227,15 +255,19 @@ function runStage(canvas: HTMLCanvasElement, box: HTMLElement, model: Model, sti
     layout = layoutOf(model.text, !!model.caption, w, h)
     base = undefined
     bright = newLayer(w, h, dpr)
-    paint(still ? 0 : performance.now() - started)
+    paint(elapsed)
   }
   const resize = new ResizeObserver(measure)
   resize.observe(box)
+  window.addEventListener('blur', onBlur)
+  window.addEventListener('focus', onFocus)
   // Browsers already pause animation frames while the window is hidden.
-  if (!still) raf = requestAnimationFrame(tick)
+  play()
   return () => {
     cancelAnimationFrame(raf)
     resize.disconnect()
+    window.removeEventListener('blur', onBlur)
+    window.removeEventListener('focus', onFocus)
   }
 }
 

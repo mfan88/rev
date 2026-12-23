@@ -90,18 +90,22 @@ type PageProps = {
   now: Date
   headline: HeadlineModel
   actions: Action[]
-  /** Null when there is no rundown to show (not paired). */
+  /** False while the list may still change, so a number never means two things. */
+  numbered: boolean
+  /** Null when there is no rundown to show (not paired, or the courses are not known). */
   upcoming: Upcoming[] | null
   facts: BootFacts
   note?: { text: string; error?: boolean }
   onOpen: (to: string) => void
 }
 
-function Page({ paired, now, headline, actions, upcoming, facts, note, onOpen }: PageProps) {
+function Page(props: PageProps) {
+  const { paired, now, headline, actions, numbered, upcoming, facts, note, onOpen } = props
   const still = useReducedMotion()
   const { stage, t, skip } = useStages(still)
   const { width, height } = useWindowDimensions()
   const booting = stage === 'boot'
+  const ready = stage === 'ready'
   const column = width >= breakpoints.full ? CONSOLE_WIDTH : 0
 
   // Kept by id: the list can grow while it is open, once the courses load.
@@ -130,7 +134,8 @@ function Page({ paired, now, headline, actions, upcoming, facts, note, onOpen }:
       e.preventDefault()
       e.stopPropagation()
     }
-    if (booting) {
+    // Until the menu is in place every key only skips, so a double tap cannot open something unseen.
+    if (!ready) {
       take()
       if (!e.repeat) skip()
       return
@@ -146,7 +151,9 @@ function Page({ paired, now, headline, actions, upcoming, facts, note, onOpen }:
         ? actions.find((a) => a.id === 'home')
         : e.key === 'Enter' && document.activeElement === document.body
           ? actions[selected]
-          : actions[n]
+          : numbered
+            ? actions[n]
+            : undefined
     if (target) {
       take()
       run(target)
@@ -169,7 +176,7 @@ function Page({ paired, now, headline, actions, upcoming, facts, note, onOpen }:
   return (
     <View style={styles.root}>
       {!booting && (
-        <View style={[styles.main, { right: column }]}>
+        <View style={[styles.main, { right: column }, !ready && styles.inert]}>
           <View style={[styles.strip, inTauri && { paddingLeft: WINDOW_BUTTONS }]}>
             <View aria-hidden style={styles.tab}>
               <Ink variant="codeSm" color="brandPrimaryHover">
@@ -184,19 +191,30 @@ function Page({ paired, now, headline, actions, upcoming, facts, note, onOpen }:
             <Headline model={headline} still={still} />
             <View style={styles.columns}>
               <View style={styles.menu}>
-                <Ink variant="codeSm" color="codeComment">
+                <Ink variant="codeSm" color="textMuted">
                   {'// quick menu'}
                 </Ink>
-                <QuickMenu actions={actions} selected={selected} onSelect={select} onRun={run} />
-                {note && (
-                  <Ink variant="bodySm" color={note.error ? 'dangerDefault' : 'textMuted'}>
-                    {note.text}
-                  </Ink>
-                )}
+                <QuickMenu
+                  actions={actions}
+                  numbered={numbered}
+                  selected={selected}
+                  onSelect={select}
+                  onRun={run}
+                />
+                <View
+                  accessibilityRole={note?.error ? 'alert' : undefined}
+                  accessibilityLiveRegion="polite"
+                >
+                  {note && (
+                    <Ink variant="bodySm" color={note.error ? 'dangerDefault' : 'textMuted'}>
+                      {note.text}
+                    </Ink>
+                  )}
+                </View>
               </View>
               {upcoming && (
                 <View style={styles.upcoming}>
-                  <Ink variant="codeSm" color="codeComment">
+                  <Ink variant="codeSm" color="textMuted">
                     {'// coming up'}
                   </Ink>
                   <ComingUp items={upcoming} onAdd={() => onOpen('/grades')} />
@@ -227,6 +245,8 @@ function Page({ paired, now, headline, actions, upcoming, facts, note, onOpen }:
         </View>
       )}
       {booting && <BootMark share={loaded(t)} width={width} />}
+      <View {...dragRegion} style={styles.drag} />
+      {/* Above the drag strip: a click anywhere skips. */}
       {booting && (
         <button
           type="button"
@@ -236,30 +256,38 @@ function Page({ paired, now, headline, actions, upcoming, facts, note, onOpen }:
           style={{ position: 'absolute', inset: 0, border: 0, background: 'none', padding: 0 }}
         />
       )}
-      <View {...dragRegion} style={styles.drag} />
     </View>
   )
 }
 
 function PairedLanding({ onOpen }: Pick<LandingProps, 'onOpen'>) {
-  const { data, error, loading } = useLandingData()
+  const { data, error, settled } = useLandingData()
   const model = useMemo(
     () => ({
       headline: headline(data),
-      actions: quickActions(data),
+      actions: quickActions(settled ? data : { ...data, courses: undefined }),
       upcoming: comingUp(data),
       facts: bootFacts(data),
     }),
-    [data],
+    [data, settled],
   )
   const note = error
     ? { text: `Couldn't load your courses: ${error.message}`, error: true }
     : data.courses?.length === 0
       ? { text: 'No courses yet. They appear here once they are on D2L.' }
-      : loading && !data.courses
+      : !settled
         ? { text: 'Loading your courses' }
         : undefined
-  return <Page paired now={data.now} {...model} note={note} onOpen={onOpen} />
+  return (
+    <Page
+      paired
+      now={data.now}
+      {...model}
+      numbered={settled || !!error}
+      note={note}
+      onOpen={onOpen}
+    />
+  )
 }
 
 const PAIR_HEADLINE: HeadlineModel = { text: 'PAIR THIS MAC', urgent: false }
@@ -272,6 +300,7 @@ function UnpairedLanding({ onOpen }: Pick<LandingProps, 'onOpen'>) {
       now={now}
       headline={PAIR_HEADLINE}
       actions={PAIR_ACTIONS}
+      numbered
       upcoming={null}
       facts={{}}
       onOpen={onOpen}
@@ -294,6 +323,7 @@ const styles = StyleSheet.create({
       backgroundImage: `radial-gradient(ellipse 75% 60% at 50% 28%, ${ink.brandSubtle}B3, transparent)`,
     }),
   },
+  inert: { pointerEvents: 'none' },
   strip: {
     height: STRIP,
     flexDirection: 'row',

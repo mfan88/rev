@@ -41,8 +41,25 @@ function useCardsDue(courses: HomeCourse[] | undefined) {
   return due
 }
 
-/** Everything the landing shows about a paired device, from its offline copy. */
-export function useLandingData(): { data: LandingData; error?: Error; loading: boolean } {
+/** Longest the menu waits for the due counts once the courses are known. */
+const SETTLE_MS = 1200
+
+/** True once `ready`, or a moment after `from` is first set, so slow storage cannot hold the menu. */
+function useSettled(from: boolean, ready: boolean) {
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    if (!from) return
+    const timer = setTimeout(() => setLate(true), SETTLE_MS)
+    return () => clearTimeout(timer)
+  }, [from])
+  return from && (ready || late)
+}
+
+/**
+ * Everything the landing shows about a paired device, from its offline copy. `settled` once the
+ * list of actions will not change by itself any more.
+ */
+export function useLandingData(): { data: LandingData; error?: Error; settled: boolean } {
   const client = useClient()
   const { pins } = usePins()
   const { finals, now } = useFinals()
@@ -63,5 +80,5 @@ export function useLandingData(): { data: LandingData; error?: Error; loading: b
     () => ({ now, finals, pins, courses, cardsDue }),
     [now, finals, pins, courses, cardsDue],
   )
-  return { data, error: index.error, loading: index.loading }
+  return { data, error: index.error, settled: useSettled(!!courses, !!cardsDue) }
 }

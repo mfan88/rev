@@ -79,10 +79,14 @@ describe('quickActions', () => {
 
 describe('exams ahead', () => {
   it('lists only visible courses, soonest first', () => {
-    expect(comingUp(exams).map((e) => [e.title, e.countdown])).toEqual([
+    expect(comingUp(exams)?.map((e) => [e.title, e.countdown])).toEqual([
       ['SE 3310 final', 'today'],
       ['SE 3316 final', 'in 3 days'],
     ])
+  })
+
+  it('does not claim there are no exams before the courses are known', () => {
+    expect(comingUp({ ...exams, courses: undefined })).toBeNull()
   })
 
   it('puts the next exam in the headline, or asks what is next', () => {

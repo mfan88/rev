@@ -6,6 +6,8 @@ import type { Action } from './menu'
 
 type Props = {
   actions: Action[]
+  /** Whether rows show the number key that runs them. */
+  numbered: boolean
   selected: number
   onSelect: (index: number) => void
   onRun: (action: Action) => void
@@ -21,14 +23,14 @@ function Key({ n, on }: { n: number; on: 'textOnBrand' | 'textMuted' | 'brandOnS
   )
 }
 
-function Row({ action, n, selected }: { action: Action; n: number; selected: boolean }) {
+function Row({ action, n, selected }: { action: Action; n?: number; selected: boolean }) {
   const { kind, title, detail, fact, urgent } = action
   if (kind === 'due') {
     const main = selected ? 'textOnBrand' : 'textPrimary'
     const sub = selected ? 'textOnBrand' : 'textMuted'
     return (
       <>
-        <Key n={n} on={sub} />
+        {n && <Key n={n} on={sub} />}
         <View style={styles.names}>
           <Ink variant="h3" color={main} lines={1}>
             {title}
@@ -50,7 +52,7 @@ function Row({ action, n, selected }: { action: Action; n: number; selected: boo
   }
   return (
     <>
-      <Key n={n} on={selected ? 'brandOnSubtle' : 'textMuted'} />
+      {n && <Key n={n} on={selected ? 'brandOnSubtle' : 'textMuted'} />}
       <Ink
         variant="bodyMdStrong"
         color={selected ? 'textPrimary' : 'textSecondary'}
@@ -77,11 +79,14 @@ function Row({ action, n, selected }: { action: Action; n: number; selected: boo
 }
 
 /** The numbered actions. Focus follows the selection, so Return and screen readers agree on it. */
-export function QuickMenu({ actions, selected, onSelect, onRun }: Props) {
+export function QuickMenu({ actions, numbered, selected, onSelect, onRun }: Props) {
   const rows = useRef<(HTMLElement | null)[]>([])
   const id = actions[selected]?.id
   // By id as well: once the courses load, the first action is a different button.
   useEffect(() => {
+    // Leave focus alone when it is on something outside the menu.
+    const at = document.activeElement
+    if (at && at !== document.body && !rows.current.some((r) => r === at)) return
     // The page is already in place, so do not scroll to the button.
     rows.current[selected]?.focus({ preventScroll: true })
   }, [selected, id])
@@ -115,7 +120,7 @@ export function QuickMenu({ actions, selected, onSelect, onRun }: Props) {
           pressed && styles.pressed,
         ]}
       >
-        <Row action={action} n={i + 1} selected={on} />
+        <Row action={action} n={numbered ? i + 1 : undefined} selected={on} />
       </Pressable>
     )
   }
