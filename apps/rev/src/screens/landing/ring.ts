@@ -112,7 +112,8 @@ export function cardPose(index: number, frame: RingFrame, g: RingGeometry): Card
     y,
     z,
     turn: angle,
-    opacity: near,
+    // The far cards never reach the viewer in time: they fade over the last fifth of the launch.
+    opacity: near * clamp01((1 - launch) * 5),
     // The deck appears out of the background; fading its opacity would show the cards inside it.
     fog: Math.max(1 - clamp01(intro / 200), 0.4 * clamp01((1 - flatZ / radius) / 2) * (1 - launch)),
     layer: WORD_LAYER + (z >= 0 ? 1 + Math.round(z) : Math.round(z)),
