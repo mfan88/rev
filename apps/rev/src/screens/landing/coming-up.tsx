@@ -3,12 +3,21 @@ import { radius, space } from '@/theme/tokens'
 import { css, Ink, ink } from './ink'
 import type { Upcoming } from './menu'
 
+type Props = {
+  items: Upcoming[]
+  /** How many are left out. */
+  more: number
+  /** Said when there is nothing ahead. */
+  empty: string
+  onAdd: () => void
+}
+
 /** Dated things ahead, soonest first, or a way to add the first one. */
-export function ComingUp({ items, onAdd }: { items: Upcoming[]; onAdd: () => void }) {
+export function ComingUp({ items, more, empty, onAdd }: Props) {
   if (!items.length)
     return (
       <View style={styles.empty}>
-        <Ink color="textSecondary">No exams scheduled.</Ink>
+        <Ink color="textSecondary">{empty}</Ink>
         <Pressable
           accessibilityRole="button"
           onPress={onAdd}
@@ -40,7 +49,7 @@ export function ComingUp({ items, onAdd }: { items: Upcoming[]; onAdd: () => voi
             <Ink variant="bodyMdStrong" lines={1}>
               {item.title}
             </Ink>
-            <Ink variant="bodySm" color="textMuted">
+            <Ink variant="bodySm" color="textMuted" lines={1}>
               {item.when}
             </Ink>
           </View>
@@ -49,6 +58,11 @@ export function ComingUp({ items, onAdd }: { items: Upcoming[]; onAdd: () => voi
           </Ink>
         </View>
       ))}
+      {more > 0 && (
+        <Ink variant="bodySm" color="textMuted" style={styles.more}>
+          {`+${more} more`}
+        </Ink>
+      )}
     </View>
   )
 }
@@ -70,5 +84,6 @@ const styles = StyleSheet.create({
   },
   divided: { borderTopWidth: 1, borderTopColor: ink.borderDefault },
   mark: { width: 3, alignSelf: 'stretch', borderRadius: radius.full },
+  more: { paddingTop: space[8], paddingLeft: 15 },
   names: { flex: 1, minWidth: 0 },
 })

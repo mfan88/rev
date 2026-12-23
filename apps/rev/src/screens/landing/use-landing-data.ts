@@ -1,7 +1,9 @@
+import type { Assignment } from '@review/api'
 import { useEffect, useMemo, useState } from 'react'
 import { liveItems, loadDeck, loadIndex, loadManifest } from '@/lib/packs'
 import { progress } from '@/lib/progress'
 import { useClient } from '@/lib/session-context'
+import { readJson, writeJson } from '@/lib/storage'
 import { useContentStatus } from '@/lib/use-content-status'
 import { useRequest } from '@/lib/use-request'
 import type { HomeCourse } from '../home/courses'
@@ -41,7 +43,46 @@ function useCardsDue(courses: HomeCourse[] | undefined) {
   return due
 }
 
-/** Longest the menu waits for the due counts once the courses are known. */
+const ASSIGNMENTS_KEY = 'landing.assignments'
+
+/**
+ * D2L assignments: the last list this device got, then the server's. Offline, or with a server
+ * that has no `/due` yet, the last list stays. `asked` once the server has answered or failed.
+ */
+function useAssignments(synced: number | null) {
+  const client = useClient()
+  const [state, setState] = useState<{ list?: Assignment[]; asked: boolean }>({ asked: false })
+  // A completed sync means the server is back: ask again.
+  useEffect(() => {
+    const abort = new AbortController()
+    const { signal } = abort
+    const load = async () => {
+      const saved = await readJson<Assignment[] | null>(ASSIGNMENTS_KEY, null)
+      if (signal.aborted) return
+      if (saved) setState((s) => (s.list ? s : { ...s, list: saved }))
+      const res = await client.due(signal).catch(() => undefined)
+      if (signal.aborted) return
+      const list = Array.isArray(res?.assignments) ? res.assignments : undefined
+      setState((s) => ({ list: list ?? s.list, asked: true }))
+      if (list) void writeJson(ASSIGNMENTS_KEY, list)
+    }
+    void load()
+    return () => abort.abort()
+  }, [client, synced])
+  return state
+}
+
+/** `now`, moved on every minute so countdowns stay right while the screen is open. */
+function useMinute(now: Date): Date {
+  const [minute, setMinute] = useState(now)
+  useEffect(() => {
+    const timer = setInterval(() => setMinute(new Date()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+  return minute > now ? minute : now
+}
+
+/** Longest the menu waits for the due counts and assignments once the courses are known. */
 const SETTLE_MS = 1200
 
 /** True once `ready`, or a moment after `from` is first set, so slow storage cannot hold the menu. */
@@ -62,7 +103,8 @@ function useSettled(from: boolean, ready: boolean) {
 export function useLandingData(): { data: LandingData; error?: Error; settled: boolean } {
   const client = useClient()
   const { pins } = usePins()
-  const { finals, now } = useFinals()
+  const { finals, now: checked } = useFinals()
+  const now = useMinute(checked)
   const { synced } = useContentStatus()
   const index = useRequest(async () => {
     const { courses } = await loadIndex(client)
@@ -76,9 +118,10 @@ export function useLandingData(): { data: LandingData; error?: Error; settled: b
   }, [client, synced])
   const courses = index.data
   const cardsDue = useCardsDue(courses)
+  const { list: assignments, asked } = useAssignments(synced)
   const data = useMemo(
-    () => ({ now, finals, pins, courses, cardsDue }),
-    [now, finals, pins, courses, cardsDue],
+    () => ({ now, finals, pins, courses, cardsDue, assignments }),
+    [now, finals, pins, courses, cardsDue, assignments],
   )
-  return { data, error: index.error, settled: useSettled(!!courses, !!cardsDue) }
+  return { data, error: index.error, settled: useSettled(!!courses, !!cardsDue && asked) }
 }

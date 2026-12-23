@@ -23,7 +23,7 @@ const LOADING = { at: 850, ms: 560 }
 export const loaded = (t: number) => Math.min(1, Math.max(0, (t - LOADING.at) / LOADING.ms))
 
 const CELLS = 18
-const LOAD_PAD = 14
+const LOAD_PAD = 17
 
 /** The pixels of "rev": lowercase, so the two rows above it are empty. */
 export const MARK = bitmap('rev').slice(2)
@@ -34,9 +34,16 @@ const ART = MARK.map((row) => row.map((on) => (on ? '##' : '..')).join(''))
 const script = (paired: boolean): Step[] => [
   ...(paired
     ? [
-        { kind: 'command', text: 'LOAD courses', at: 100, ms: 130, fact: 'courses' } as const,
-        { kind: 'command', text: 'LOAD progress', at: 270, ms: 130, fact: 'progress' } as const,
-        { kind: 'command', text: 'LOAD exams', at: 440, ms: 130, fact: 'exams' } as const,
+        { kind: 'command', text: 'LOAD courses', at: 110, ms: 100, fact: 'courses' } as const,
+        { kind: 'command', text: 'LOAD progress', at: 230, ms: 100, fact: 'progress' } as const,
+        {
+          kind: 'command',
+          text: 'LOAD assignments',
+          at: 350,
+          ms: 100,
+          fact: 'assignments',
+        } as const,
+        { kind: 'command', text: 'LOAD exams', at: 470, ms: 100, fact: 'exams' } as const,
       ]
     : [{ kind: 'command', text: 'LOAD pairing', at: 100, ms: 400 } as const]),
   { kind: 'text', text: '', at: 620, ms: 0 },

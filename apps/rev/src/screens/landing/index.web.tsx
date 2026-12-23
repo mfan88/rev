@@ -21,7 +21,6 @@ import {
   headline,
   PAIR_ACTIONS,
   quickActions,
-  type Upcoming,
 } from './menu'
 import { QuickMenu } from './quick-menu'
 import { BOOT_MS, bootLines, HANDOFF_MS, loaded } from './timeline'
@@ -93,14 +92,27 @@ type PageProps = {
   /** False while the list may still change, so a number never means two things. */
   numbered: boolean
   /** Null when there is no rundown to show (not paired, or the courses are not known). */
-  upcoming: Upcoming[] | null
+  upcoming: ReturnType<typeof comingUp>
+  /** Said when nothing is coming up. */
+  empty?: string
   facts: BootFacts
   note?: { text: string; error?: boolean }
   onOpen: (to: string) => void
 }
 
 function Page(props: PageProps) {
-  const { paired, now, headline, actions, numbered, upcoming, facts, note, onOpen } = props
+  const {
+    paired,
+    now,
+    headline,
+    actions,
+    numbered,
+    upcoming,
+    empty = '',
+    facts,
+    note,
+    onOpen,
+  } = props
   const still = useReducedMotion()
   const { stage, t, skip } = useStages(still)
   const { width, height } = useWindowDimensions()
@@ -217,7 +229,7 @@ function Page(props: PageProps) {
                   <Ink variant="codeSm" color="textMuted">
                     {'// coming up'}
                   </Ink>
-                  <ComingUp items={upcoming} onAdd={() => onOpen('/grades')} />
+                  <ComingUp {...upcoming} empty={empty} onAdd={() => onOpen('/grades')} />
                 </View>
               )}
             </View>
@@ -262,15 +274,22 @@ function Page(props: PageProps) {
 
 function PairedLanding({ onOpen }: Pick<LandingProps, 'onOpen'>) {
   const { data, error, settled } = useLandingData()
+  // Fixed once the menu settles: a first row that turned up later would move every number.
+  const [dueRow, setDueRow] = useState<boolean>()
   const model = useMemo(
     () => ({
       headline: headline(data),
-      actions: quickActions(settled ? data : { ...data, courses: undefined }),
+      actions: quickActions(settled ? data : { ...data, courses: undefined }).filter(
+        (a) => a.kind !== 'due' || dueRow !== false,
+      ),
       upcoming: comingUp(data),
+      empty: data.assignments ? 'Nothing scheduled.' : 'No exams scheduled.',
       facts: bootFacts(data),
     }),
-    [data, settled],
+    [data, settled, dueRow],
   )
+  if (settled && data.courses?.length && dueRow === undefined)
+    setDueRow(model.actions[0]?.kind === 'due')
   const note = error
     ? { text: `Couldn't load your courses: ${error.message}`, error: true }
     : data.courses?.length === 0

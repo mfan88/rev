@@ -144,8 +144,10 @@ JSON value in expo-secure-store (Keychain) on iOS and in localStorage on web.
 
 The landing (Mac only) is a console that boots, then opens into a quick menu. It is dark in both
 system modes. `menu.ts` works out everything it says from the offline copy: the headline, the
-"Due soonest" action (the closest exam's practice, else the course with the most cards due), up to
-five courses, and the exams coming up, whose dates are the ones saved on grade courses.
+"Due soonest" action (the closest exam or assignment, else the course with the most cards due), up
+to five courses, and what is coming up. Exam dates are the ones saved on grade courses; assignments
+come from D2L through the server's `GET /due` and are kept on the device (`landing.assignments`). A
+server without that route just means no assignments are listed.
 `timeline.ts` is the boot log, `glyphs.ts` the pixel lettering that `headline.tsx` draws. Any key
 or a click skips the boot; then number keys, arrows and Return run the menu and Esc opens Home.
 With Reduce Motion on it opens on the finished page. `index.tsx` is an empty stand-in for iPhone.

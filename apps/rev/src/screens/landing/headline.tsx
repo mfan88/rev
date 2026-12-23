@@ -79,6 +79,14 @@ function drawText(ctx: CanvasRenderingContext2D, l: Layout, shown: string, color
   })
 }
 
+/** The text, cut with an ellipsis where it would be wider than `max`. */
+function clip(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+  if (ctx.measureText(text).width <= max) return text
+  let n = text.length - 1
+  while (n > 0 && ctx.measureText(`${text.slice(0, n)}…`).width > max) n--
+  return `${text.slice(0, n).trimEnd()}…`
+}
+
 /**
  * Runs the whole stage on one canvas: dot grid, crosshair frame, code fragments, the pixel text
  * and the light bar that sweeps over them. Returns a cleanup.
@@ -218,7 +226,11 @@ function runStage(canvas: HTMLCanvasElement, box: HTMLElement, model: Model, sti
       ctx.font = `13px ${fonts.mono}`
       ctx.textAlign = 'center'
       ctx.fillStyle = lit
-      ctx.fillText(model.caption.slice(0, chars), cx, text.y + text.h + CAPTION - 2)
+      ctx.fillText(
+        clip(ctx, model.caption, frame.w - 48).slice(0, chars),
+        cx,
+        text.y + text.h + CAPTION - 2,
+      )
     }
   }
 

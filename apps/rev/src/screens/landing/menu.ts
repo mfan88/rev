@@ -2,12 +2,15 @@
  * What the landing says and offers, worked out from the device's own data: the headline, the quick
  * menu, the "Coming up" rundown and the values the boot log prints. Pure, tested in menu.test.ts.
  */
+import type { Assignment } from '@review/api'
 import type { Item } from '@review/schema'
 import { type CardMap, isDue } from '@/lib/progress'
 import {
   daysToFinal,
   type Finals,
+  finalEndsAt,
   finalLabel,
+  finalStartsAt,
   finalWhere,
   groupCourses,
   type HomeCourse,
@@ -18,7 +21,9 @@ import {
 
 /** Most courses the quick menu lists; "All courses" has the rest. */
 export const MENU_COURSES = 5
-/** From this many days before an exam, it is drawn in amber. */
+/** Most things "Coming up" lists; a line below counts the rest. */
+export const MAX_UPCOMING = 5
+/** From this many days before it, an exam or assignment is drawn in amber. */
 const URGENT_DAYS = 3
 
 export type LandingData = {
@@ -29,6 +34,8 @@ export type LandingData = {
   courses: HomeCourse[] | undefined
   /** Due flashcards per course code; undefined until counted. */
   cardsDue: Record<string, number> | undefined
+  /** From D2L; undefined when this device has never been told of any list. */
+  assignments: Assignment[] | undefined
 }
 
 export type Action = {
@@ -49,10 +56,9 @@ export type Action = {
 export type Upcoming = {
   id: string
   title: string
-  /** Day, time and place, as far as they are known. */
+  /** Course (for an assignment), day, time and place, as far as they are known. */
   when: string
   countdown: string
-  days: number
   urgent: boolean
 }
 
@@ -71,57 +77,131 @@ export const countDue = (items: Item[], states: CardMap, now: number) =>
     return !!s && isDue(s, now)
   }).length
 
-type Dated = { course: HomeCourse; days: number }
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+/** Calendar days from `now` to `at` on the device's clock; rounding absorbs clock changes. */
+const daysUntil = (at: Date, now: Date) =>
+  Math.round((startOfDay(at).getTime() - startOfDay(now).getTime()) / 86_400_000)
 
-/** The visible courses with a final still ahead, soonest first. */
-function dated({ courses = [], finals, now }: LandingData): Dated[] {
-  const at = (c: HomeCourse) => `${finals[c.code]?.date ?? ''} ${finals[c.code]?.time ?? '24:00'}`
-  return courses
-    .flatMap((course) => {
-      const days = daysToFinal(course.code, now, finals)
-      return days !== null && days >= 0 ? [{ course, days }] : []
-    })
-    .sort((a, b) => at(a.course).localeCompare(at(b.course)))
+/** Time left until something is due: in hours, then minutes, once it is less than a day away. */
+function timeLeft(at: Date, now: Date): string {
+  const minutes = Math.max(1, Math.floor((at.getTime() - now.getTime()) / 60_000))
+  if (minutes < 60) return `in ${minutes} min`
+  if (minutes < 24 * 60) return `in ${plural(Math.floor(minutes / 60), 'hour')}`
+  return countdown(daysUntil(at, now))
 }
 
-/** Null until the courses are known: "nothing scheduled" would be a guess. */
-export function comingUp(data: LandingData): Upcoming[] | null {
+const clock = (d: Date) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+
+/** An exam or an assignment still ahead. */
+type Dated = {
+  course: HomeCourse
+  /** When it happens, in ms, for sorting; an exam without a time counts as the end of its day. */
+  at: number
+  days: number
+  /** The assignment, or undefined for an exam. */
+  assignment?: Assignment
+}
+
+const soonestFirst = (a: Dated, b: Dated) => a.at - b.at
+
+function examsAhead({ courses = [], finals, now }: LandingData): Dated[] {
+  return courses
+    .flatMap((course) => {
+      const final = finals[course.code]
+      const days = daysToFinal(course.code, now, finals)
+      if (!final || days === null || days < 0) return []
+      return [{ course, days, at: (final.time ? finalStartsAt : finalEndsAt)(final).getTime() }]
+    })
+    .sort(soonestFirst)
+}
+
+/** Assignments of visible courses that are not handed in and not past due. */
+function assignmentsAhead({ courses = [], assignments = [], now }: LandingData): Dated[] {
+  return assignments
+    .flatMap((assignment) => {
+      const course = courses.find((c) => c.code === assignment.course)
+      const due = new Date(assignment.due)
+      if (!course || assignment.submitted || !(due.getTime() > now.getTime())) return []
+      return [{ course, assignment, at: due.getTime(), days: daysUntil(due, now) }]
+    })
+    .sort(soonestFirst)
+}
+
+const ahead = (data: LandingData) =>
+  [...examsAhead(data), ...assignmentsAhead(data)].sort(soonestFirst)
+
+const countdownOf = (d: Dated, now: Date) =>
+  d.assignment ? timeLeft(new Date(d.at), now) : countdown(d.days)
+
+/** The rundown and how many more there are; null until the courses are known. */
+export function comingUp(data: LandingData): { items: Upcoming[]; more: number } | null {
+  // "Nothing scheduled" would be a guess.
   if (!data.courses) return null
-  return dated(data).map(({ course, days }) => ({
-    id: course.code,
-    title: `${spacedCode(course.code)} final`,
-    when: (finalLabel(course.code, data.finals) ?? '').replace(/^Final · /, ''),
-    countdown: countdown(days),
-    days,
-    urgent: days <= URGENT_DAYS,
-  }))
+  const all = ahead(data)
+  const items = all.slice(0, MAX_UPCOMING).map((d): Upcoming => {
+    const code = spacedCode(d.course.code)
+    const due = new Date(d.at)
+    const day = due.toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    })
+    return {
+      id: d.assignment?.id ?? d.course.code,
+      title: d.assignment?.title ?? `${code} final`,
+      when: d.assignment
+        ? `${code} · ${day} · ${clock(due)}`
+        : (finalLabel(d.course.code, data.finals) ?? '').replace(/^Final · /, ''),
+      countdown: countdownOf(d, data.now),
+      urgent: d.days <= URGENT_DAYS,
+    }
+  })
+  return { items, more: all.length - items.length }
 }
 
 export function headline(data: LandingData): Headline {
-  const next = dated(data)[0]
+  const next = ahead(data)[0]
   if (!next) return { text: `WHAT'S NEXT, ${OWNER.toUpperCase()}?`, urgent: false }
-  const { course, days } = next
+  const { course, days, assignment } = next
+  const code = spacedCode(course.code)
   return {
-    text: `FINAL ${countdown(days).toUpperCase()}`,
-    caption: [spacedCode(course.code), lookOf(course).short, finalWhere(course.code, data.finals)]
+    text: `${assignment ? 'DUE' : 'FINAL'} ${countdown(days).toUpperCase()}`,
+    // The title comes last: the headline cuts a caption that does not fit.
+    caption: (assignment
+      ? [code, clock(new Date(next.at)), assignment.title]
+      : [code, lookOf(course).short, finalWhere(course.code, data.finals)]
+    )
       .filter(Boolean)
       .join(' · '),
     urgent: days <= URGENT_DAYS,
   }
 }
 
-/** The exam closest ahead, else the course with the most cards due, else nothing. */
+/** The exam or assignment closest ahead, else the course with the most cards due, else nothing. */
 function dueSoonest(data: LandingData): Action | undefined {
-  const next = dated(data)[0]
+  const next = ahead(data)[0]
   if (next) {
     const { code } = next.course
+    const fact = countdownOf(next, data.now)
+    const urgent = next.days <= URGENT_DAYS
+    if (next.assignment)
+      return {
+        id: 'due',
+        kind: 'due',
+        title: `Work on ${next.assignment.title}`,
+        detail: `${lookOf(next.course).short} · ${spacedCode(code)}`,
+        fact,
+        urgent,
+        to: `/course/${code}`,
+        call: `open("${code}")`,
+      }
     return {
       id: 'due',
       kind: 'due',
       title: `Practice for the ${spacedCode(code)} final`,
       detail: lookOf(next.course).short,
-      fact: countdown(next.days),
-      urgent: next.days <= URGENT_DAYS,
+      fact,
+      urgent,
       to: `/course/${code}/practice`,
       call: `open("${code}").practice()`,
     }
@@ -141,8 +221,8 @@ function dueSoonest(data: LandingData): Action | undefined {
 }
 
 function factOf(c: HomeCourse, data: LandingData): string {
-  const days = daysToFinal(c.code, data.now, data.finals)
-  if (days !== null && days >= 0) return `Final ${countdown(days)}`
+  const next = ahead({ ...data, courses: [c] })[0]
+  if (next) return `${next.assignment ? 'Due' : 'Final'} ${countdownOf(next, data.now)}`
   const due = data.cardsDue?.[c.code]
   if (due) return `${plural(due, 'card')} due`
   const { sections, practice, cards } = c.counts
@@ -186,7 +266,7 @@ export const PAIR_ACTIONS: Action[] = [
 ]
 
 /** The `//` comment after each LOAD line of the boot log; a value not loaded yet has none. */
-export type BootFacts = Partial<Record<'courses' | 'progress' | 'exams', string>>
+export type BootFacts = Partial<Record<'courses' | 'progress' | 'assignments' | 'exams', string>>
 
 export function bootFacts(data: LandingData): BootFacts {
   if (!data.courses) return {}
@@ -195,7 +275,8 @@ export function bootFacts(data: LandingData): BootFacts {
     const total = data.courses.reduce((n, c) => n + (data.cardsDue?.[c.code] ?? 0), 0)
     out.progress = `${plural(total, 'card')} due`
   }
-  const next = dated(data)[0]
-  out.exams = next ? `${spacedCode(next.course.code)} ${countdown(next.days)}` : 'none scheduled'
+  if (data.assignments) out.assignments = `${assignmentsAhead(data).length || 'none'} due`
+  const next = examsAhead(data)[0]
+  out.exams = next ? `next ${countdown(next.days)}` : 'none scheduled'
   return out
 }

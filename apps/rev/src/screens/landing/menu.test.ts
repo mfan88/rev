@@ -1,3 +1,4 @@
+import type { Assignment } from '@review/api'
 import type { Item } from '@review/schema'
 import { describe, expect, it } from 'vitest'
 import type { CardState } from '@/lib/progress'
@@ -26,6 +27,7 @@ const data = (over: Partial<LandingData> = {}): LandingData => ({
   pins: [],
   courses: [course('PHYS2300')],
   cardsDue: { PHYS2300: 0 },
+  assignments: undefined,
   ...over,
 })
 const exams = data({
@@ -79,7 +81,7 @@ describe('quickActions', () => {
 
 describe('exams ahead', () => {
   it('lists only visible courses, soonest first', () => {
-    expect(comingUp(exams)?.map((e) => [e.title, e.countdown])).toEqual([
+    expect(comingUp(exams)?.items.map((e) => [e.title, e.countdown])).toEqual([
       ['SE 3310 final', 'today'],
       ['SE 3316 final', 'in 3 days'],
     ])
@@ -92,6 +94,66 @@ describe('exams ahead', () => {
   it('puts the next exam in the headline, or asks what is next', () => {
     expect(headline(exams).text).toBe('FINAL TODAY')
     expect(headline(data())).toEqual({ text: "WHAT'S NEXT, MARCUS?", urgent: false })
+  })
+})
+
+const assignment = (id: string, due: string, over: Partial<Assignment> = {}): Assignment => ({
+  id,
+  course: 'SE3352',
+  title: `Assignment ${id}`,
+  due,
+  submitted: false,
+  ...over,
+})
+
+describe('assignments ahead', () => {
+  // Now is 10:00 on Dec 23 in Toronto. 04:59 UTC is 23:59 there the evening before.
+  const soon = data({
+    ...exams,
+    finals: { SE3316: { date: '2026-12-26', time: '14:00' } },
+    assignments: [assignment('3', '2027-01-09T04:59:00Z'), assignment('1', '2026-12-25T04:59:00Z')],
+  })
+
+  it('merges them with exams, soonest first, on local days', () => {
+    expect(comingUp(soon)?.items.map((i) => [i.title, i.when, i.countdown])).toEqual([
+      ['Assignment 1', 'SE 3352 · Thu, Dec 24 · 11:59 PM', 'tomorrow'],
+      ['SE 3316 final', 'Sat, Dec 26 · 2:00 PM', 'in 3 days'],
+      ['Assignment 3', 'SE 3352 · Fri, Jan 8 · 11:59 PM', 'in 16 days'],
+    ])
+    expect(headline(soon)).toMatchObject({
+      text: 'DUE TOMORROW',
+      caption: 'SE 3352 · 11:59 PM · Assignment 1',
+    })
+    expect(quickActions(soon)[0]).toMatchObject({ title: 'Work on Assignment 1' })
+  })
+
+  it('leaves out what is handed in, past due, undated or from a hidden course', () => {
+    const none = data({
+      ...exams,
+      finals: {},
+      assignments: [
+        assignment('1', '2026-12-25T04:59:00Z', { submitted: true }),
+        assignment('2', '2026-12-23T14:59:00Z'),
+        assignment('3', 'soon'),
+        assignment('4', '2026-12-25T04:59:00Z', { course: 'MATH1600' }),
+      ],
+    })
+    expect(comingUp(none)).toEqual({ items: [], more: 0 })
+    expect(bootFacts(none).assignments).toBe('none due')
+  })
+
+  it('counts hours under a day, across midnight', () => {
+    const at = (due: string) =>
+      comingUp(data({ ...exams, finals: {}, assignments: [assignment('1', due)] }))?.items[0]
+        ?.countdown
+    expect(at('2026-12-24T06:30:00Z')).toBe('in 15 hours')
+    expect(at('2026-12-23T15:20:00Z')).toBe('in 20 min')
+  })
+
+  it('counts what does not fit the list', () => {
+    const many = Array.from({ length: 7 }, (_, i) => assignment(`${i}`, '2027-01-09T04:59:00Z'))
+    const up = comingUp(data({ ...exams, finals: {}, assignments: many }))
+    expect([up?.items.length, up?.more]).toEqual([5, 2])
   })
 })
 
